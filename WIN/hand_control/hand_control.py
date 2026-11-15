@@ -30,6 +30,8 @@
 и не переключается на руки других людей в кадре. "Сменить руку" (голосом) или L - выбрать заново.
 
 Голос (по-русски, офлайн через Vosk) - браузер и настройки, см. voice_browser.py:
+  "компьютер слушай" — включить голос; "компьютер молчи" — выключить (в том числе диктовку).
+  При запуске голос ждёт кодовую фразу; микрофон нужен для её распознавания.
   "изменить ди-пи-ай" -> затем назовите число от 400 до 2500 (можно сразу: "изменить ди-пи-ай тысяча")
   "сменить руку", "выключи жесты" / "включи жесты", "найди ...", "открой ютуб", "команды" - список.
   Windows (voice_windows.py): "запусти телеграм", "сверни окно", "громкость 40", "яркость 70",
@@ -43,6 +45,7 @@ import threading
 import time
 import urllib.request
 from collections import deque
+from functools import wraps
 from pathlib import Path
 
 import cv2
@@ -51,6 +54,7 @@ import pyautogui
 from mediapipe.tasks.python import BaseOptions, vision
 
 from voice_browser import DPI_MAX, DPI_MIN, VoiceExecutor, VoiceListener, draw_voice_overlay
+from cursor_motion import CursorPredictor, match_hands, valid_landmarks
 
 MODEL_URL = ("https://storage.googleapis.com/mediapipe-models/hand_landmarker/"
              "hand_landmarker/float16/latest/hand_landmarker.task")
@@ -78,6 +82,9 @@ REST_SPEED, REST_TIME = 0.18, 0.15   # "покой" - медленнее 0.18 л
 WARMUP = 0.2                  # после появления руки курсор стоит, пока фильтр не сойдётся
 RELOCK_AFTER = 2.0            # рука пропала дольше - можно захватить её заново
 INCH = 0.0254
+CURSOR_HZ = 120               # вывод 30–144 Гц независимо от частоты распознавания
+PREDICTION_MS = 60            # короткий прогноз; 0 выключает его, сохраняя плавный вывод
+CAMERA_WIDTH, CAMERA_HEIGHT = 640, 480    # большее разрешение может снижать частоту распознавания
 
 CALIB_PREP, CALIB_REC = 1.5, 2.0   # калибровка: столько секунд на подготовку и запись каждого шага
 CALIB_MIN_FRAMES = 15         # меньше кадров за шаг - шаг повторяется
@@ -167,6 +174,7 @@ class OneEuro:
 
     def __init__(self):
         self.x = self.dx = self.t = None
+        self.raw = None
 
     @staticmethod
     def _alpha(dt, cutoff):
@@ -176,10 +184,12 @@ class OneEuro:
     def __call__(self, x, t):
         if self.t is None:
             self.x, self.dx, self.t = x, 0.0, t
+            self.raw = x
             return x
         dt = max(t - self.t, 1e-3)
         self.t = t
-        self.dx += self._alpha(dt, 1.0) * ((x - self.x) / dt - self.dx)
+        self.dx += self._alpha(dt, 1.0) * ((x - self.raw) / dt - self.dx)
+        self.raw = x
         cutoff = EURO_MIN_CUTOFF + EURO_BETA * abs(self.dx)
         self.x += self._alpha(dt, cutoff) * (x - self.x)
         return self.x
@@ -235,28 +245,21 @@ class HandLock:
     def pick(self, hands, t, aspect):
         """hands: [(ориентиры, 'Left'/'Right')] -> индекс своей руки или None."""
         dets = [(palm_center(lm, aspect), palm_size(lm, aspect), label) for lm, label in hands]
-        # 1) сопоставляем руки в кадре с известными треками: сначала самые уверенные пары
-        pairs = []
-        for tid, tr in self.tracks.items():
-            for di, d in enumerate(dets):
-                c = self._cost(tr, *d, t)
-                if c is not None:
-                    pairs.append((c, tid, di))
-        owner, used = {}, set()
-        for c, tid, di in sorted(pairs):
-            if tid not in used and di not in owner:
-                owner[di] = tid
-                used.add(tid)
+        # 1) выбираем совместно все пары, чтобы близкие руки не отбирали друг у друга трек
+        owner = match_hands({tid: [self._cost(tr, *d, t) for d in dets]
+                             for tid, tr in self.tracks.items()})
         for di, (pos, size, label) in enumerate(dets):
             tid = owner.get(di)
             if tid is None:                                       # новая рука в кадре
                 tid = self.next_id
                 self.next_id += 1
                 owner[di] = tid
-                self.tracks[tid] = {"pos": pos, "vel": (0.0, 0.0), "size": size, "label": label, "seen": t, "born": t}
+                self.tracks[tid] = {"pos": pos, "vel": (0.0, 0.0), "size": size, "label": label,
+                                    "seen": t, "born": t, "hits": 1}
                 continue
             tr = self.tracks[tid]
             dt = max(t - tr["seen"], 1e-3)
+            tr["hits"] = tr["hits"] + 1 if dt <= 0.15 else 1
             v = ((pos[0] - tr["pos"][0]) / dt, (pos[1] - tr["pos"][1]) / dt)
             tr["vel"] = (tr["vel"][0] * 0.5 + v[0] * 0.5, tr["vel"][1] * 0.5 + v[1] * 0.5)
             tr["pos"], tr["size"], tr["seen"] = pos, tr["size"] * 0.8 + size * 0.2, t
@@ -268,9 +271,9 @@ class HandLock:
             if not visible:
                 return None
             self.mine = max(visible, key=lambda tid: self.tracks[tid]["size"])
-            return visible[self.mine]
+            return visible[self.mine] if self.tracks[self.mine]["hits"] >= 3 else None
         if self.mine in visible:
-            return visible[self.mine]
+            return visible[self.mine] if self.tracks[self.mine]["hits"] >= 3 else None
         me = self.tracks[self.mine]
         lost = t - me["seen"]
         # заменить свою может только рука, появившаяся ПОСЛЕ её исчезновения (не та, что была рядом)
@@ -287,7 +290,7 @@ class HandLock:
             return None
         del self.tracks[self.mine]
         self.mine = new
-        return visible[new]
+        return visible[new] if self.tracks[new]["hits"] >= 3 else None
 
     def partner(self):
         """Вторая рука того же человека в текущем кадре -> индекс или None.
@@ -304,6 +307,8 @@ class HandLock:
             tr = self.tracks[tid]
             if tid == self.mine or tr["label"] == me["label"]:
                 continue
+            if tr["hits"] < 3:
+                continue
             scale = abs(math.log(max(tr["size"], 1e-6) / me["size"]))
             gap = math.dist(tr["pos"], me["pos"]) / me["size"]
             if scale > PARTNER_SCALE or gap > PARTNER_DIST:
@@ -315,18 +320,36 @@ class HandLock:
         return best[2] if best else None
 
 
+def cursor_locked(method):
+    """Клик, голосовая пауза и поток курсора не могут изменить мышь одновременно."""
+    @wraps(method)
+    def wrapped(self, *args, **kwargs):
+        with self.cursor_mutex:
+            return method(self, *args, **kwargs)
+    return wrapped
+
+
 class Controller:
     def __init__(self):
+        self.cursor_mutex = threading.RLock()
+        self.cursor_stop = threading.Event()
+        self.cursor_thread = None
+        self.cursor_error = None
+        self.cursor_hz = 0.0
+        self.tracking_hz = 0.0
         self.dpi = int(load_settings().get("dpi", DPI_DEFAULT))
         self.paused = False
         self.lock = HandLock()
         self.cur_x, self.cur_y = pyautogui.position()
         self.last_set = (int(self.cur_x), int(self.cur_y))
-        self.hist = deque(maxlen=40)             # (t, x, y, расстояние щипка) - для отмотки при клике
+        self.motion = CursorPredictor(self.last_set, PREDICTION_MS / 1000)
+        self.hist = deque(maxlen=max(40, int(CURSOR_HZ * 0.6)))  # минимум 0.6 с для отмотки при клике
         self.px_per_m = None
         self.pinch_dist = None                   # для подсказки на экране
         self._now = 0.0
         self.calibration_requested = False       # голосом "калибровка" -> главный цикл запустит мастер
+        self.missing_since = None
+        self.pinch_rearm = False
         self.apply_calibration(load_settings().get("calibration", {}))
         self._reset_state()
 
@@ -338,6 +361,7 @@ class Controller:
         self.deadband = cal.get("deadband", DEADBAND)
         self.rest_speed = cal.get("rest_speed", REST_SPEED)
 
+    @cursor_locked
     def save_calibration(self, cal):
         self.apply_calibration(cal)
         save_setting("calibration", cal)
@@ -345,35 +369,129 @@ class Controller:
     def _reset_state(self):
         self.fx, self.fy = OneEuro(), OneEuro()
         self.prev = self.out = None
+        self.motion_bias, self.stick_t = (0.0, 0.0), None
         self.resting, self.slow_since, self.start_t = True, 0.0, 0.0
         self.pinch = self.prev_pinch = None
+        self.finger_up = {}
         self._cand, self._cand_count, self._cand_since = None, 0, 0.0
         self.left_down = self.frozen = False
         self.drag_acc = 0.0
         self.freeze_until = 0.0
         self.scroll_anchor, self.scroll_acc = None, 0.0
 
+    @cursor_locked
     def release(self):
+        self.freeze_cursor()
         if self.left_down:
             pyautogui.mouseUp()
         self._reset_state()
+        self.hist.clear()
+        self.px_per_m = None
 
+    @cursor_locked
     def relock(self):
         self.release()
         self.lock.reset()
 
+    @cursor_locked
+    def lost_hand(self, t):
+        """Короткий пропуск кадра: остановить мышь, сохранив калибровку масштаба.
+
+        После долгой потери снова нужен прогрев; короткую потерю переживаем без 0.2 с задержки.
+        Зажатую кнопку отпускаем сразу, новый клик требует раскрыть пальцы.
+        """
+        since = t if self.missing_since is None else self.missing_since
+        self.freeze_cursor()
+        if self.left_down:
+            pyautogui.mouseUp()
+        self.left_down = self.frozen = False
+        self.pinch = self.prev_pinch = self._cand = None
+        self._cand_count = 0
+        self.prev = self.scroll_anchor = None
+        self.hist.clear()
+        self.pinch_rearm = True
+        if t - since > 0.12:
+            self.release()
+        self.missing_since = since
+
+    @cursor_locked
     def set_dpi(self, dpi):
+        self.release()
         self.dpi = int(max(DPI_MIN, min(DPI_MAX, dpi)))
         save_setting("dpi", self.dpi)
 
     # --- курсор ---
+    def start_cursor(self):
+        self.cursor_stop.clear()
+        self.cursor_thread = threading.Thread(target=self._cursor_loop, name="cursor-output", daemon=True)
+        self.cursor_thread.start()
+
+    def stop_cursor(self):
+        self.cursor_stop.set()
+        if self.cursor_thread is not None:
+            self.cursor_thread.join(timeout=1)
+            self.cursor_thread = None
+
+    def _cursor_loop(self):
+        period = 1 / max(30, min(144, CURSOR_HZ))
+        deadline = started = time.monotonic()
+        ticks = 0
+        timer = None
+        try:
+            # Windows иначе может округлять короткий сон до ~15.6 мс.
+            import ctypes
+            if hasattr(ctypes, "windll") and ctypes.windll.winmm.timeBeginPeriod(1) == 0:
+                timer = ctypes.windll.winmm
+            while not self.cursor_stop.is_set():
+                with self.cursor_mutex:
+                    now = time.monotonic()
+                    if self.paused or self.calibration_requested:
+                        self.freeze_cursor()
+                    else:
+                        self.render_cursor(now)
+                ticks += 1
+                if now - started >= 1:
+                    self.cursor_hz, ticks, started = ticks / (now - started), 0, now
+                deadline = max(deadline + period, time.monotonic())
+                self.cursor_stop.wait(max(0, deadline - time.monotonic()))
+        except Exception as error:
+            self.cursor_error = error
+            self.cursor_stop.set()
+        finally:
+            if timer is not None:
+                timer.timeEndPeriod(1)
+
+    def freeze_cursor(self):
+        """Отменяет прогноз и недоигранное движение при клике, кулаке или потере руки."""
+        self.cur_x, self.cur_y = pyautogui.position()
+        self.last_set = (int(self.cur_x), int(self.cur_y))
+        self.motion.reset(self.last_set)
+
+    def render_cursor(self, now):
+        actual = pyautogui.position()
+        if math.dist(actual, self.last_set) > 3:
+            self.freeze_cursor()
+            self.hist.clear()
+            return
+        x, y = self.motion.advance(now)
+        target = (int(round(max(0, min(SCREEN_W - 1, x)))), int(round(max(0, min(SCREEN_H - 1, y)))))
+        if target != self.last_set:
+            pyautogui.moveTo(*target)
+            self.last_set = target
+        self.hist.append((now, *target, self.pinch_dist))
+
     def move(self, dx, dy, t):
         actual = pyautogui.position()
         if math.dist(actual, self.last_set) > 3:  # двигали обычной мышью - продолжаем оттуда
-            self.cur_x, self.cur_y = actual
+            self.freeze_cursor()
+            self.hist.clear()
         self.cur_x = max(0.0, min(SCREEN_W - 1.0, self.cur_x + dx))
         self.cur_y = max(0.0, min(SCREEN_H - 1.0, self.cur_y + dy))
         target = (int(round(self.cur_x)), int(round(self.cur_y)))
+        if self.cursor_thread is not None:
+            self.motion.submit((self.cur_x, self.cur_y), t,
+                               predict=not self.resting and self.pinch is None and self._cand is None)
+            return
         if target != self.last_set:
             pyautogui.moveTo(*target)
             self.last_set = target
@@ -396,6 +514,7 @@ class Controller:
             self.cur_x, self.cur_y = past[1], past[2]
             self.last_set = (int(round(self.cur_x)), int(round(self.cur_y)))
             pyautogui.moveTo(*self.last_set)
+        self.freeze_cursor()
 
     # --- жесты ---
     def detect_pinch(self, w, palm, up):
@@ -403,6 +522,11 @@ class Controller:
         tips = {"index": INDEX_TIP, "middle": MIDDLE_TIP, "ring": RING_TIP}
         d = {f: d3(w[THUMB_TIP], w[tip]) / palm for f, tip in tips.items()}
         self.pinch_dist = min(d.values())
+        if self.pinch_rearm:
+            if self.pinch_dist >= self.pinch_off:
+                self.pinch_rearm = False
+            else:
+                return None
         if self.pinch and d[self.pinch] < self.pinch_off:
             raw = self.pinch                       # уже зажатый щипок держим до порога отпускания
         else:
@@ -417,19 +541,29 @@ class Controller:
             self._cand_count += 1
         else:
             self._cand, self._cand_count, self._cand_since = raw, 1, self._now
-        if self._cand_count >= DEBOUNCE_FRAMES:
+        if self._cand_count >= DEBOUNCE_FRAMES and self._now - self._cand_since >= 0.025:
             self.pinch = self._cand
         return self.pinch
 
+    @cursor_locked
     def update(self, lm, wlm, t, frame_size):
         """Ориентиры своей руки (кадр и 3D в метрах) -> действие мыши, возвращает название жеста."""
         if self.paused:
+            self.release()
             return "PAUSED"
+        if not valid_landmarks(lm, wlm, frame_size):
+            self.release()
+            return "HAND UNCERTAIN"
         fw, fh = frame_size
         self._now = t
         w = [(p.x, p.y, p.z) for p in wlm]
         palm3 = d3(w[0], w[9]) or 1e-6
-        up = {f: straight(w, f, self.max_bend) for f in FINGER_JOINTS}
+        up = {}
+        for f in FINGER_JOINTS:
+            was_up = self.finger_up.get(f)
+            margin = 8 if was_up is True else -8 if was_up is False else 0
+            up[f] = bend(w, f) < self.max_bend + margin
+        self.finger_up = up
         pinch = self.detect_pinch(w, palm3, up)
         started = pinch is not None and pinch != self.prev_pinch
         self.prev_pinch = pinch
@@ -440,6 +574,11 @@ class Controller:
 
         cx = sum(img[i][0] for i in PALM_POINTS) / 5         # центр ладони почти не смещается при щипке
         cy = sum(img[i][1] for i in PALM_POINTS) / 5
+        if self.missing_since is not None and t - self.missing_since <= 0.12:
+            self.fx, self.fy = OneEuro(), OneEuro()
+            self.out, self.prev = (cx, cy), None
+            self.resting, self.slow_since, self.start_t = True, t, t - WARMUP
+        self.missing_since = None
         fx, fy = self.fx(cx, t), self.fy(cy, t)
         fx, fy = self.stick(fx, fy, t, palm3 * self.px_per_m)
         ddx, ddy = (fx - self.prev[0], fy - self.prev[1]) if self.prev else (0.0, 0.0)
@@ -451,6 +590,10 @@ class Controller:
         moved_m = math.hypot(ddx, ddy) / self.px_per_m
 
         if pinch == "ring":
+            self.freeze_cursor()
+            if self.left_down:
+                pyautogui.mouseUp()
+                self.left_down = self.frozen = False
             if started:
                 self.rewind(t)
                 pyautogui.doubleClick()
@@ -458,6 +601,7 @@ class Controller:
             return "DOUBLE CLICK"
 
         if pinch is None and not any(up.values()):
+            self.freeze_cursor()
             if self.left_down:
                 pyautogui.mouseUp()
                 self.left_down = self.frozen = False
@@ -465,6 +609,7 @@ class Controller:
             return "CLUTCH"                                 # кулак: "подняли мышь"
 
         if pinch is None and up["index"] and up["middle"] and not up["ring"] and not up["pinky"]:
+            self.freeze_cursor()
             return self.scroll(fy, palm3 * self.px_per_m, t)
         self.scroll_anchor = None
 
@@ -474,6 +619,7 @@ class Controller:
             pyautogui.mouseDown()
             self.left_down, self.frozen, self.drag_acc = True, True, 0.0
         elif pinch != "index" and self.left_down:
+            self.freeze_cursor()
             pyautogui.mouseUp()
             self.left_down = self.frozen = False
             self.freeze_until = t + 0.1
@@ -491,7 +637,11 @@ class Controller:
         elif pinch == "middle":
             gesture = "RIGHT CLICK"
         if self.frozen or t < self.freeze_until:
-            dx = dy = 0.0
+            self.freeze_cursor()
+            return gesture
+        if self._cand is not None and self.pinch is None:
+            self.freeze_cursor()              # ждём подтверждение щипка, не предсказываем клик
+            return "PINCH?"
         self.move(dx, dy, t)
         return gesture
 
@@ -499,20 +649,26 @@ class Controller:
         """Залипание в покое: неподвижная рука не дрожит курсором, а движение передаётся без потерь.
 
         В покое курсор привязан к точке и стоит, пока рука не отойдёт от неё дальше DEADBAND.
-        После этого курсор точно следует за рукой (весь путь, включая первый миллиметр), пока рука
-        снова не остановится.
+        Накопленное в мёртвой зоне смещение возвращается плавно за несколько тактов,
+        а не одним скачком. Полный путь сохраняется, чувствительность DPI не меняется.
         """
         speed = math.hypot(self.fx.dx or 0.0, self.fy.dx or 0.0) / max(palm_px, 1e-6)
+        dt = max(0.0, t - self.stick_t) if self.stick_t is not None else 0.0
+        self.stick_t = t
         if self.out is None:
             self.start_t = t
         if t - self.start_t < WARMUP:
             # рука только появилась: фильтр ещё сходится - точку покоя ставим, когда он успокоится
             self.out, self.resting, self.slow_since = (x, y), True, t
+            self.motion_bias = (0.0, 0.0)
         elif self.resting:
             if math.dist((x, y), self.out) > self.deadband * palm_px:
-                self.resting, self.out = False, (x, y)
+                self.motion_bias = (x - self.out[0], y - self.out[1])
+                self.resting, self.slow_since = False, t
         else:
-            self.out = (x, y)
+            decay = math.exp(-dt / 0.035)
+            self.motion_bias = tuple(v * decay for v in self.motion_bias)
+            self.out = (x - self.motion_bias[0], y - self.motion_bias[1])
             if speed > self.rest_speed:
                 self.slow_since = t
             elif t - self.slow_since > REST_TIME:
@@ -825,9 +981,10 @@ class Camera(threading.Thread):
     """Читает камеру в отдельном потоке: обработка всегда берёт самый свежий кадр,
     а не ждёт следующий и не обрабатывает устаревший из очереди."""
 
-    def __init__(self, cap):
+    def __init__(self, cap, clock=time.time):
         super().__init__(daemon=True)
         self.cap = cap
+        self.clock = clock
         self.frame, self.t, self.n = None, 0.0, 0
         self.cond = threading.Condition()
         self.running = True
@@ -838,7 +995,7 @@ class Camera(threading.Thread):
             if not ok:
                 break
             with self.cond:
-                self.frame, self.t, self.n = frame, time.time(), self.n + 1
+                self.frame, self.t, self.n = frame, self.clock(), self.n + 1
                 self.cond.notify_all()
         with self.cond:
             self.running = False
@@ -873,6 +1030,8 @@ def draw(frame, hands, mine, gesture, ctrl, partner=None):
     if others:
         info += f"   other hands: {others}"
     cv2.putText(frame, info, (w - 10 - 9 * len(info), 30), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
+    cv2.putText(frame, f"Tracking {ctrl.tracking_hz:.0f} FPS | Cursor {ctrl.cursor_hz:.0f} Hz | Predict {PREDICTION_MS} ms",
+                (10, h - 42), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
     cv2.putText(frame, "P: pause   L: re-pick hand   K: calibrate   Q/Esc: quit", (10, h - 15),
                 cv2.FONT_HERSHEY_SIMPLEX, 0.55, (255, 255, 255), 1)
 
@@ -885,13 +1044,13 @@ def main():
         running_mode=vision.RunningMode.VIDEO,
         num_hands=4,             # видим все руки в кадре и сами выбираем свою, а не "первую попавшуюся"
         min_hand_detection_confidence=0.6,
-        min_hand_presence_confidence=0.6,
-        min_tracking_confidence=0.6,
+        min_hand_presence_confidence=0.65,
+        min_tracking_confidence=0.65,
     )
     cap = cv2.VideoCapture(0, cv2.CAP_DSHOW)
     cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))   # MJPG даёт больше кадров/с у многих камер
-    cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
-    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+    cap.set(cv2.CAP_PROP_FRAME_WIDTH, CAMERA_WIDTH)
+    cap.set(cv2.CAP_PROP_FRAME_HEIGHT, CAMERA_HEIGHT)
     cap.set(cv2.CAP_PROP_FPS, 60)
     if not cap.isOpened():
         raise SystemExit("Не удалось открыть веб-камеру")
@@ -901,79 +1060,98 @@ def main():
     voice.start()
     executor = VoiceExecutor(voice, ctrl)   # команды выполняются в своём потоке - камера не тормозит
     executor.start()
-    camera = Camera(cap)
+    camera = Camera(cap, clock=time.monotonic)
     camera.start()
+    ctrl.start_cursor()
     calib, two = Calibration(), TwoHands()
     if "calibration" not in load_settings():
         ctrl.calibration_requested = True      # первый запуск - сначала подстроимся под руку
-    t0, last_ts, last_n = time.time(), -1, 0
-    with vision.HandLandmarker.create_from_options(options) as landmarker:
-        while True:
-            got = camera.latest(last_n)
-            if got is None:
-                break
-            last_n, t, frame = got
-            frame = cv2.flip(frame, 1)  # зеркально, чтобы движение совпадало с экраном
-            h, w = frame.shape[:2]
-            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-            ts = max(int((t - t0) * 1000), last_ts + 1)
-            last_ts = ts
-            result = landmarker.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb), ts)
+    t0, last_ts, last_n = time.monotonic(), -1, 0
+    rate_start, rate_count, previous_id = t0, 0, None
+    try:
+        with vision.HandLandmarker.create_from_options(options) as landmarker:
+            while True:
+                got = camera.latest(last_n)
+                if got is None:
+                    break
+                last_n, t, frame = got
+                frame = cv2.flip(frame, 1)  # зеркально, чтобы движение совпадало с экраном
+                h, w = frame.shape[:2]
+                rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                ts = max(int((t - t0) * 1000), last_ts + 1)
+                last_ts = ts
+                result = landmarker.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb), ts)
 
-            hands = [(lm, hd[0].category_name) for lm, hd in zip(result.hand_landmarks, result.handedness)]
-            world = result.hand_world_landmarks
-            mine = ctrl.lock.pick(hands, t, w / h)
-            partner = ctrl.lock.partner() if mine is not None else None
-            if ctrl.calibration_requested:
-                ctrl.calibration_requested = False
-                ctrl.release()
-                calib.start()
-            if calib.active:
-                if mine is not None:
-                    cal = calib.feed(hands[mine][0], world[mine], t, (w, h))
-                    if cal:
-                        ctrl.save_calibration(cal)
-                else:
-                    calib.lost()
-                gesture = "CALIBRATION"
-            elif mine is not None and partner is not None and not ctrl.paused:
-                if not two.engaged:
-                    ctrl.release()             # вторая рука в кадре: курсор одной рукой больше не ведём
-                gesture = two.update((hands[mine][0], world[mine]), (hands[partner][0], world[partner]),
-                                     t, (w, h), ctrl)
-            else:
-                if two.engaged:
-                    two.engaged = False
-                    two.reset()
-                if mine is not None:
-                    gesture = ctrl.update(hands[mine][0], world[mine], t, (w, h))
-                else:
+                observations = [(lm, hd[0].category_name, wl)
+                                for lm, hd, wl in zip(result.hand_landmarks, result.handedness, result.hand_world_landmarks)
+                                if hd and valid_landmarks(lm, wl, (w, h))]
+                if time.monotonic() - t > 0.15:
+                    observations = []          # задержавшийся результат не должен двигать мышь или кликать
+                hands = [(lm, label) for lm, label, _ in observations]
+                world = [wl for _, _, wl in observations]
+                with ctrl.cursor_mutex:
+                    mine = ctrl.lock.pick(hands, t, w / h)
+                    partner = ctrl.lock.partner() if mine is not None else None
+                    if ctrl.lock.mine != previous_id:
+                        ctrl.release()
+                        previous_id = ctrl.lock.mine
+                rate_count += 1
+                if t - rate_start >= 1:
+                    ctrl.tracking_hz, rate_count, rate_start = rate_count / (t - rate_start), 0, t
+                if ctrl.cursor_error is not None:
+                    raise RuntimeError("Ошибка потока курсора") from ctrl.cursor_error
+                if ctrl.calibration_requested:
+                    ctrl.calibration_requested = False
                     ctrl.release()
-                    gesture = "PAUSED" if ctrl.paused else ("waiting for my hand" if ctrl.lock.label else "no hand")
-
-            draw(frame, hands, mine, gesture, ctrl, partner)
-            calib.overlay(frame, t)
-            frame = draw_voice_overlay(frame, voice, executor)
-            cv2.imshow("Hand Control", frame)
-            key = cv2.waitKey(1) & 0xFF
-            if key in (ord("q"), 27):
-                break
-            if key == ord("p"):
-                ctrl.paused = not ctrl.paused
-                ctrl.release()
-            if key == ord("l"):
-                ctrl.relock()
-            if key == ord("k"):
+                    calib.start()
                 if calib.active:
-                    calib.cancel(t)
+                    if mine is not None:
+                        cal = calib.feed(hands[mine][0], world[mine], t, (w, h))
+                        if cal:
+                            ctrl.save_calibration(cal)
+                    else:
+                        calib.lost()
+                    gesture = "CALIBRATION"
+                elif mine is not None and partner is not None and not ctrl.paused:
+                    if not two.engaged:
+                        ctrl.release()             # вторая рука в кадре: курсор одной рукой больше не ведём
+                    gesture = two.update((hands[mine][0], world[mine]), (hands[partner][0], world[partner]),
+                                         t, (w, h), ctrl)
                 else:
-                    ctrl.calibration_requested = True
+                    if two.engaged:
+                        two.engaged = False
+                        two.reset()
+                    if mine is not None:
+                        gesture = ctrl.update(hands[mine][0], world[mine], t, (w, h))
+                    else:
+                        ctrl.lost_hand(t)
+                        gesture = "PAUSED" if ctrl.paused else ("waiting for my hand" if ctrl.lock.label else "no hand")
 
-    voice.running = executor.running = camera.running = False
-    ctrl.release()
-    camera.join(timeout=1)
-    cap.release()
-    cv2.destroyAllWindows()
+                draw(frame, hands, mine, gesture, ctrl, partner)
+                calib.overlay(frame, t)
+                frame = draw_voice_overlay(frame, voice, executor)
+                cv2.imshow("Hand Control", frame)
+                key = cv2.waitKey(1) & 0xFF
+                if key in (ord("q"), 27):
+                    break
+                if key == ord("p"):
+                    ctrl.paused = not ctrl.paused
+                    ctrl.release()
+                if key == ord("l"):
+                    ctrl.relock()
+                if key == ord("k"):
+                    if calib.active:
+                        calib.cancel(t)
+                    else:
+                        ctrl.calibration_requested = True
+    finally:
+        voice.running = executor.running = camera.running = False
+        ctrl.stop_cursor()
+        ctrl.release()
+        camera.join(timeout=1)
+        cap.release()
+        cv2.destroyAllWindows()
+
 
 
 if __name__ == "__main__":

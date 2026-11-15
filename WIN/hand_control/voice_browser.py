@@ -6,6 +6,9 @@
 Запуск только голосом (без камеры):   python voice_browser.py
 Вместе с управлением жестами:          python hand_control.py
 
+Сначала скажите "компьютер слушай". "Компьютер молчи" выключает команды и диктовку.
+В ожидании микрофон остаётся открыт для распознавания фразы включения.
+
 Скажите "команды" - появится список. Основное:
   поиск и сайты:   "найди рецепт борща", "найди на ютубе котиков", "открой ютуб", "открой хабр точка ком",
                    "открой в новой вкладке википедию"
@@ -52,6 +55,8 @@ VOSK_MODEL_URL = f"https://alphacephei.com/vosk/models/{VOSK_MODEL_NAME}.zip"
 # Vosk не открывает модель по пути с кириллицей, поэтому она лежит в AppData, а не рядом со скриптом
 VOSK_DIR = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "vosk"
 VOICE_MIN_CONF = 0.5          # фразы, в которых распознаватель уверен меньше (шум), игнорируются
+VOICE_WAKE = "компьютер слушай"
+VOICE_SLEEP = "компьютер молчи"
 
 BROWSER_EXES = {"zen.exe", "firefox.exe", "chrome.exe", "msedge.exe", "browser.exe", "opera.exe", "brave.exe",
                 "vivaldi.exe", "arc.exe", "librewolf.exe", "waterfox.exe", "floorp.exe", "chromium.exe",
@@ -120,6 +125,12 @@ def normalize(text):
     return re.sub(r"\s+", " ", text.lower().replace("ё", "е")).strip()
 
 
+def voice_switch(text):
+    """Только отдельная точная кодовая фраза; нечёткий разбор здесь не применяется."""
+    phrase = normalize(re.sub(r"[^\w\s]", " ", text))
+    return True if phrase == VOICE_WAKE else False if phrase == VOICE_SLEEP else None
+
+
 def ensure_vosk_model():
     path = VOSK_DIR / VOSK_MODEL_NAME
     if not path.exists():
@@ -145,6 +156,22 @@ class VoiceListener(threading.Thread):
         self.ignore_until = 0.0      # пока компьютер говорит сам, фразы с микрофона не принимаем
         self.status = "loading"
         self.running = True
+        self.commands_enabled = False
+        self.generation = 0           # номер режима; старые команды не переживают выключение
+        self.audio_cutoff = 0.0
+
+    def set_listening(self, enabled):
+        if enabled == self.commands_enabled:
+            return
+        self.commands_enabled = enabled
+        self.generation += 1
+        self.audio_cutoff = time.monotonic()
+        self.partial = ""
+        try:
+            while True:
+                self.texts.get_nowait()
+        except queue.Empty:
+            pass
 
     def run(self):
         try:  # голос - необязательная часть: без vosk или микрофона жесты продолжают работать
@@ -156,18 +183,31 @@ class VoiceListener(threading.Thread):
         try:
             SetLogLevel(-1)
             rec = self.make_recognizer(Model(str(ensure_vosk_model())), KaldiRecognizer)
-            audio = queue.Queue()
+            audio = queue.Queue(maxsize=8)
+            overflow = threading.Event()
+            def capture(data, *_):
+                try:
+                    audio.put_nowait((time.monotonic(), bytes(data)))
+                except queue.Full:
+                    overflow.set()
             with sd.RawInputStream(samplerate=16000, blocksize=4000, dtype="int16", channels=1,
-                                   callback=lambda data, *_: audio.put(bytes(data))):
+                                   callback=capture):
                 self.status = "on"
                 while self.running:
                     try:
-                        chunk = audio.get(timeout=0.5)
+                        captured, chunk = audio.get(timeout=0.5)
                     except queue.Empty:
+                        continue
+                    if overflow.is_set():
+                        overflow.clear()
+                        self.audio_cutoff = time.monotonic()
+                        rec.Reset()
+                    if captured < self.audio_cutoff or time.monotonic() - captured > 0.75:
+                        rec.Reset()
                         continue
                     text = self.process(chunk, rec)
                     if text:
-                        self.texts.put(text)
+                        self.texts.put((self.generation, text))
         except Exception as e:
             self.status = "error"
             print("Голосовые команды отключены:", e)
@@ -180,17 +220,25 @@ class VoiceListener(threading.Thread):
 
     def process(self, chunk, rec):
         """Кусок звука -> законченная фраза или None."""
+        if time.time() < self.ignore_until:
+            rec.Reset()
+            self.partial = ""
+            return None
         if not rec.AcceptWaveform(chunk):
-            self.partial = json.loads(rec.PartialResult()).get("partial", "")
+            self.partial = json.loads(rec.PartialResult()).get("partial", "") if self.commands_enabled else ""
             return None
         self.partial = ""
         result = json.loads(rec.Result())
         words = result.get("result", [])
         if not words or sum(w["conf"] for w in words) / len(words) < VOICE_MIN_CONF:
             return None
-        if time.time() < self.ignore_until:   # это компьютер договаривал свой ответ - не команда
-            return None
-        return result.get("text") or None
+        text = result.get("text") or ""
+        switch = voice_switch(text)
+        if switch is not None:
+            self.set_listening(switch)
+            rec.Reset()
+            return VOICE_WAKE if switch else VOICE_SLEEP
+        return text if self.commands_enabled else None
 
 
 # ======================= действия =======================
@@ -426,6 +474,7 @@ DIRECT_URL = {
 }
 
 HELP_LINES = [
+    "Компьютер слушай — включить голос | Компьютер молчи — выключить",
     "найди <запрос> | найди на ютубе <запрос> | открой <сайт>",
     "нажми <текст ссылки> | следующая ссылка | ввод",
     "назад | вперед | обнови | стоп",
@@ -678,15 +727,16 @@ class VoiceExecutor(threading.Thread):
         self.pending_confirm = None        # (действие, до какого времени ждать "да") - для опасных команд
         self._voice = None                 # синтезатор речи Windows для ответов вслух
         self.running = True
+        self.voice_generation = listener.generation
 
     def run(self):
         while self.running:
             try:
-                text = self.listener.texts.get(timeout=0.5)
+                generation, text = self.listener.texts.get(timeout=0.5)
             except queue.Empty:
                 continue
             try:
-                self.handle(text)
+                self.handle(text, generation)
             except Exception as e:
                 self.say(f"ошибка: {e}", False)
 
@@ -731,13 +781,28 @@ class VoiceExecutor(threading.Thread):
         else:
             self.say(result or desc, result is None)
 
-    def handle(self, text):
+    def handle(self, text, generation=None):
+        if generation is not None and generation != self.listener.generation:
+            return
+        switch = voice_switch(text)
+        if switch is not None and generation is None:
+            self.listener.set_listening(switch)
+        if self.voice_generation != self.listener.generation:
+            self.voice_generation = self.listener.generation
+            self.dictation = False
+            self.capital, self.first_word = True, True
+            self.pending_confirm = None
+            self.await_dpi_until = 0.0
+        if switch is not None:
+            return self.say("Голос включён" if switch else "Голос выключен. Скажите «компьютер слушай»", secs=4)
+        if not self.listener.commands_enabled:
+            return
         t = normalize(text)
         if not t:
             return
         print(f"Слышу: {t}")
         if self.dictation:
-            return self.dictate(t)
+            return self.dictate(t, generation)
         if self.pending_confirm:                    # ждём "да" для выключения/перезагрузки
             run, until = self.pending_confirm
             self.pending_confirm = None
@@ -754,16 +819,25 @@ class VoiceExecutor(threading.Thread):
         if cmd is None:
             return self.say(f"не команда: «{t}»", False)
         desc, target, act, arg = cmd
-        if target == "browser" and not focus_browser():
-            if act in DIRECT_URL:                  # поиск и сайты откроем прямой ссылкой - сработает всегда
-                webbrowser.open(DIRECT_URL[act](arg))
-                return self.say(desc)
-            act_open_browser(None, self)           # браузера нет - откроем и подождём его окно
-            if not wait_for_browser(6):
-                return self.say("не нашёл окно браузера", False)
+        if target == "browser":
+            focused = focus_browser()
+            if not self.voice_ready(generation):
+                return
+            if not focused:
+                if act in DIRECT_URL:                  # поиск и сайты откроем прямой ссылкой
+                    webbrowser.open(DIRECT_URL[act](arg))
+                    return self.say(desc)
+                act_open_browser(None, self)
+                if not wait_for_browser(6):
+                    return self.say("не нашёл окно браузера", False)
         elif target == "text" and any(w in active_title() for w in OWN_WINDOWS):
             focus_browser()                        # из окна камеры печатать некуда - уйдём в браузер
+        if not self.voice_ready(generation):
+            return
         self.report(act(arg, self), desc)
+
+    def voice_ready(self, generation):
+        return self.listener.commands_enabled and (generation is None or generation == self.listener.generation)
 
     def take_dpi(self, t):
         """Ответ на "назовите DPI": число от DPI_MIN до DPI_MAX."""
@@ -780,7 +854,7 @@ class VoiceExecutor(threading.Thread):
         self.controller.set_dpi(number)
         self.say(f"DPI = {number}")
 
-    def dictate(self, t):
+    def dictate(self, t, generation=None):
         words = [w for w in t.split() if w not in FILLERS]
         said = lambda *phrases: any(words_match(words, p.split()) for p in phrases)  # noqa: E731
         if said(*STOP_DICTATION):
@@ -795,6 +869,8 @@ class VoiceExecutor(threading.Thread):
             return self.say("стереть слово")
         if any(w in active_title() for w in OWN_WINDOWS):
             focus_browser()
+        if not self.voice_ready(generation):
+            return
         typed, self.capital = format_dictation(t, self.capital, self.first_word)
         self.first_word = False
         paste(typed)
@@ -829,8 +905,12 @@ def draw_voice_overlay(frame, listener, executor):
     now = time.time()
     status = {"on": "слушаю", "loading": "загрузка...", "error": "ошибка микрофона",
               "no vosk": "нет vosk (pip install vosk)"}.get(listener.status, listener.status)
-    lines = [(f"Голос: {'ДИКТОВКА (скажите «стоп диктовка»)' if executor.dictation else status}", 20,
-              (255, 220, 0) if executor.dictation else (0, 230, 120) if listener.status == "on" else (255, 160, 0))]
+    enabled = listener.commands_enabled
+    if listener.status == "on" and not enabled:
+        status = "выключен: «компьютер слушай»"
+    label = 'ДИКТОВКА (скажите «стоп диктовка»)' if executor.dictation and enabled else status
+    lines = [(f"Голос: {label}", 20,
+              (255, 220, 0) if executor.dictation and enabled else (0, 230, 120) if enabled else (255, 160, 0))]
     music = getattr(executor, "music", None)
     if music is not None:
         music.watch()
@@ -839,7 +919,7 @@ def draw_voice_overlay(frame, listener, executor):
             lines.append((f"Я.Музыка ({st['where']}): {'играет' if st['playing'] else 'пауза'} - {st['title']}"
                           f"{' - ' + st['artist'] if st['artist'] else ''}  {fmt(st['pos'])}/{fmt(st['dur'])}",
                           17, (255, 210, 120)))
-    if listener.partial:
+    if listener.partial and enabled:
         lines.append((f"Слышу: {listener.partial}", 20, (220, 220, 220)))
     text, until, ok = executor.feedback
     if now < until:
@@ -876,7 +956,7 @@ def main():
         time.sleep(0.2)
     if listener.status != "on":
         raise SystemExit(f"Голос не запустился: {listener.status}")
-    print("Слушаю. Скажите «команды» - список, Ctrl+C - выход.")
+    print("Скажите «компьютер слушай» для включения голоса, «компьютер молчи» для выключения. Ctrl+C — выход.")
     executor.music.watch()
     shown = None
     try:
@@ -890,17 +970,22 @@ def main():
                       if st else "[Я.Музыка не открыта]")
     except KeyboardInterrupt:
         pass
-
-
-if __name__ == "__main__":
-    main()
+    finally:
+        listener.running = executor.running = False
 
 
 # ======================= команды самой Windows =======================
 # Подключаются в конце: voice_windows пользуется помощниками этого файла (paste, words_match...).
+if __name__ == "__main__":
+    import sys
+    sys.modules["voice_browser"] = sys.modules[__name__]
 import voice_windows  # noqa: E402
 
 FIXED += voice_windows.SYSTEM_FIXED
 FIXED_INDEX = {phrase: cmd[1:] for cmd in FIXED for phrase in cmd[0]}
 PREFIXED[:0] = voice_windows.SYSTEM_PREFIXED      # "открой папку ...", "запусти ..." - раньше общего "открой ..."
 HELP_LINES += voice_windows.SYSTEM_HELP
+
+
+if __name__ == "__main__":
+    main()

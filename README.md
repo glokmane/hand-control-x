@@ -93,6 +93,24 @@ All commands are run from `WIN\hand_control`.
 Keep the remaining fingers raised during a pinch (like an OK sign) so the pinch is not
 mistaken for a fist.
 
+The cursor runs in a separate loop targeting **120 Hz**, independently of camera inference.
+A velocity estimate predicts up to **60 ms** ahead, capped at **45 screen pixels**. Both position
+and velocity are smoothed, including the transition out of the resting dead zone. Slow, tiny
+movements are not extrapolated to avoid amplifying jitter. Prediction
+does not accumulate in the measured DPI path and is reset on clicks, clutch, pause and hand
+loss. Stale frames stop extrapolating. This smooths the gaps between measurements; it does
+not turn a 30 FPS camera into a 60 FPS camera.
+
+`Tracking … FPS` and `Cursor … Hz` show both rates. In `hand_control.py`, `CURSOR_HZ` controls
+the output rate (30–144), and `PREDICTION_MS=0` disables prediction while keeping smooth output.
+New hands require three consecutive detections; invalid landmarks are rejected, and all
+visible hands are matched to tracks jointly. Identity is not guaranteed during crossings
+or complete occlusion. Repeat calibration with `K` after updating: the filter's velocity
+calculation has been corrected, which affects the resting threshold.
+
+Run regression checks with `python -m unittest discover -s tests -v` from the repository root.
+The tests mock mouse actions and do not use a camera.
+
 ### Two-hand gestures
 
 Your second hand is recognised automatically: the opposite side, a similar palm size and
@@ -115,6 +133,13 @@ thresholds are kept.
 **Camera window keys:** `P` — pause · `L` — pick the hand again · `K` — calibrate · `Q` / `Esc` — quit.
 
 ## Voice commands
+
+Voice input starts in standby. Say **`компьютер слушай`** to enable it and
+**`компьютер молчи`** to disable it, including during dictation. Say the code phrase separately,
+then pause briefly before the next command. The microphone remains open for local wake-phrase
+recognition; other speech is discarded while asleep. Disabling voice clears queued commands,
+dictation, pending DPI input and shutdown confirmation. Completed actions are not undone.
+The camera overlay and console show the current voice state.
 
 Say **"команды"** ("commands") to see the full list on screen. A short overview:
 
