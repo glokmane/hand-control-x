@@ -1,0 +1,8 @@
+faster-whisper>=1.2.1,<2
+transformers>=4.48,<5
+torch>=2.6,<3
+silero-vad>=6,<7
+sentencepiece>=0.2,<1
+PySide6-Essentials>=6.8,<7
+hf-xet>=1.1,<2
+av>=12,<17

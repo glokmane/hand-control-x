@@ -1,0 +1,10 @@
+{
+  "title": "AIR MOUSE X",
+  "description": "Gesture control and hand tracking",
+  "terms": [
+    {
+      "names": {"ru": "MediaPipe", "en": "MediaPipe", "zh": "MediaPipe"},
+      "aliases": {"ru": ["медиа пайп", "медиапайп"], "en": ["media pipe"], "zh": ["媒体管道"]}
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+# AIR MOUSE X — единая версия (Windows / Linux / macOS)
+opencv-python>=4.8
+mediapipe>=0.10.9
+numpy>=1.24
+pyautogui>=0.9.54
+Pillow>=9.0
+
+# голос (необязательно, но рекомендуется)
+sounddevice>=0.4.6
+vosk>=0.3.45
+pyperclip>=1.8
+
+# --- только Windows ---
+pygetwindow>=0.0.9; sys_platform == "win32"
+pycaw>=20230407; sys_platform == "win32"
+comtypes>=1.2; sys_platform == "win32"
+pywin32>=306; sys_platform == "win32"
+winrt-Windows.Media.Control>=2.1.0; sys_platform == "win32"     # Яндекс Музыка через SMTC
+
+# --- только Linux ---
+pynput>=1.7.6; sys_platform == "linux"
+python-xlib>=0.33; sys_platform == "linux"
+
+# --- только macOS ---
+pyobjc-framework-Quartz>=9.0; sys_platform == "darwin"
+
+# --- игры (необязательно) ---
+# pygame>=2.5; PyOpenGL>=3.1
