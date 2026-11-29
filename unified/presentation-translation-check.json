@@ -1,0 +1,174 @@
+{
+  "pytorch": [
+    {
+      "source": "en",
+      "target": "ru",
+      "text": "MediaPipe tracks hand gestures at 120 Hz.",
+      "translation": "MediaPipe отслеживает жесты рук на 120 Гц.",
+      "ms": 8200.71
+    },
+    {
+      "source": "en",
+      "target": "ru",
+      "text": "The camera is 2 meters from the screen.",
+      "translation": "Камера находится в 2 метрах от экрана.",
+      "ms": 837.2
+    },
+    {
+      "source": "en",
+      "target": "zh",
+      "text": "MediaPipe tracks hand gestures at 120 Hz.",
+      "translation": "媒体管可以在120Hz上追踪手势.",
+      "ms": 866.01
+    },
+    {
+      "source": "en",
+      "target": "zh",
+      "text": "The camera is 2 meters from the screen.",
+      "translation": "摄像机距离屏幕2米.",
+      "ms": 707.76
+    },
+    {
+      "source": "ru",
+      "target": "en",
+      "text": "MediaPipe отслеживает жесты рук с частотой 120 Гц.",
+      "translation": "MediaPipe tracks hand gestures at 120 Hz.",
+      "ms": 779.34
+    },
+    {
+      "source": "ru",
+      "target": "en",
+      "text": "Камера находится в 2 метрах от экрана.",
+      "translation": "The camera's two meters from the screen.",
+      "ms": 733.43
+    },
+    {
+      "source": "ru",
+      "target": "zh",
+      "text": "MediaPipe отслеживает жесты рук с частотой 120 Гц.",
+      "translation": "媒体皮普可以追踪手势,",
+      "ms": 674.04
+    },
+    {
+      "source": "ru",
+      "target": "zh",
+      "text": "Камера находится в 2 метрах от экрана.",
+      "translation": "摄像头距离屏幕2米.",
+      "ms": 716.73
+    },
+    {
+      "source": "zh",
+      "target": "en",
+      "text": "MediaPipe 以 120 赫兹的频率跟踪手势。",
+      "translation": "MediaPipe is a 120 Hz frequency signal that follows gestures.",
+      "ms": 918.61
+    },
+    {
+      "source": "zh",
+      "target": "en",
+      "text": "摄像机距离屏幕 2 米。",
+      "translation": "The camera is 2 meters away from the screen.",
+      "ms": 705.5
+    },
+    {
+      "source": "zh",
+      "target": "ru",
+      "text": "MediaPipe 以 120 赫兹的频率跟踪手势。",
+      "translation": "MediaPipe содержит 120-хрзный сигнал.",
+      "ms": 865.8
+    },
+    {
+      "source": "zh",
+      "target": "ru",
+      "text": "摄像机距离屏幕 2 米。",
+      "translation": "Камера находится в 2 метрах от экрана.",
+      "ms": 807.82
+    }
+  ],
+  "ctranslate2-int8": [
+    {
+      "source": "en",
+      "target": "ru",
+      "text": "MediaPipe tracks hand gestures at 120 Hz.",
+      "translation": "MediaPipe отслеживает жесты рук на 120 Гц.",
+      "ms": 2050.63
+    },
+    {
+      "source": "en",
+      "target": "ru",
+      "text": "The camera is 2 meters from the screen.",
+      "translation": "Камера находится в 2 метрах от экрана.",
+      "ms": 333.17
+    },
+    {
+      "source": "en",
+      "target": "zh",
+      "text": "MediaPipe tracks hand gestures at 120 Hz.",
+      "translation": "媒体管可以在120Hz上追踪手势.",
+      "ms": 337.2
+    },
+    {
+      "source": "en",
+      "target": "zh",
+      "text": "The camera is 2 meters from the screen.",
+      "translation": "摄像头距离屏幕2米.",
+      "ms": 331.61
+    },
+    {
+      "source": "ru",
+      "target": "en",
+      "text": "MediaPipe отслеживает жесты рук с частотой 120 Гц.",
+      "translation": "MediaPipe tracks hand gestures at 120 Hz.",
+      "ms": 346.52
+    },
+    {
+      "source": "ru",
+      "target": "en",
+      "text": "Камера находится в 2 метрах от экрана.",
+      "translation": "The camera's two meters from the screen.",
+      "ms": 301.72
+    },
+    {
+      "source": "ru",
+      "target": "zh",
+      "text": "MediaPipe отслеживает жесты рук с частотой 120 Гц.",
+      "translation": "媒体Pipe可以跟踪手势,",
+      "ms": 279.93
+    },
+    {
+      "source": "ru",
+      "target": "zh",
+      "text": "Камера находится в 2 метрах от экрана.",
+      "translation": "摄像头距离屏幕2米.",
+      "ms": 301.75
+    },
+    {
+      "source": "zh",
+      "target": "en",
+      "text": "MediaPipe 以 120 赫兹的频率跟踪手势。",
+      "translation": "MediaPipe tracks gestures with a frequency of 120 Hz.",
+      "ms": 381.53
+    },
+    {
+      "source": "zh",
+      "target": "en",
+      "text": "摄像机距离屏幕 2 米。",
+      "translation": "The camera is 2 meters from the screen.",
+      "ms": 272.78
+    },
+    {
+      "source": "zh",
+      "target": "ru",
+      "text": "MediaPipe 以 120 赫兹的频率跟踪手势。",
+      "translation": "MediaPipe содержит 120-хрзный сигнал.",
+      "ms": 356.7
+    },
+    {
+      "source": "zh",
+      "target": "ru",
+      "text": "摄像机距离屏幕 2 米。",
+      "translation": "Камера находится в 2 метрах от экрана.",
+      "ms": 333.16
+    }
+  ]
+}

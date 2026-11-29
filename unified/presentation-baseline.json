@@ -1,0 +1,1769 @@
+{
+  "platform": "Windows-11-10.0.26300-SP0",
+  "processor": "AMD64 Family 25 Model 117 Stepping 2, AuthenticAMD",
+  "python": "3.12.13",
+  "torch": "2.15.0",
+  "transformers": "4.57.6",
+  "pyside6": "6.12.0",
+  "model": "facebook/nllb-200-distilled-600M",
+  "source_language": "en",
+  "source": "scripted text",
+  "output": "two offscreen Qt paint events",
+  "runs_per_case": 5,
+  "warmup": {
+    "load_ms": 7523.57,
+    "first_inference_per_language_total_ms": 1179.036
+  },
+  "slides": {
+    "short": [
+      "Gesture control",
+      "Set the refresh rate to 120 Hz."
+    ],
+    "dense": [
+      "Deploying the gesture control system",
+      "Connect the camera and choose a bright room. Keep both hands in view during calibration.",
+      "Use a refresh rate of 120 Hz for pointer tracking. The presentation display can run at 60 Hz.",
+      "After the test, record the launch time, the number of dropped updates, and the latency on both displays."
+    ]
+  },
+  "summary": [
+    {
+      "sample": "short",
+      "route": [
+        "ru",
+        "ru"
+      ],
+      "cache_hit": false,
+      "samples": 5,
+      "first_block_ms": {
+        "p50": 400.291,
+        "p95": 403.395
+      },
+      "full_slide_ms": {
+        "p50": 1165.837,
+        "p95": 1195.729
+      }
+    },
+    {
+      "sample": "short",
+      "route": [
+        "ru",
+        "ru"
+      ],
+      "cache_hit": true,
+      "samples": 5,
+      "first_block_ms": {
+        "p50": 0.409,
+        "p95": 0.445
+      },
+      "full_slide_ms": {
+        "p50": 0.537,
+        "p95": 0.584
+      }
+    },
+    {
+      "sample": "short",
+      "route": [
+        "ru",
+        "zh"
+      ],
+      "cache_hit": false,
+      "samples": 5,
+      "first_block_ms": {
+        "p50": 754.898,
+        "p95": 797.586
+      },
+      "full_slide_ms": {
+        "p50": 2128.844,
+        "p95": 2200.954
+      }
+    },
+    {
+      "sample": "short",
+      "route": [
+        "ru",
+        "zh"
+      ],
+      "cache_hit": true,
+      "samples": 5,
+      "first_block_ms": {
+        "p50": 0.322,
+        "p95": 0.376
+      },
+      "full_slide_ms": {
+        "p50": 0.441,
+        "p95": 0.503
+      }
+    },
+    {
+      "sample": "dense",
+      "route": [
+        "ru",
+        "ru"
+      ],
+      "cache_hit": false,
+      "samples": 5,
+      "first_block_ms": {
+        "p50": 637.517,
+        "p95": 657.712
+      },
+      "full_slide_ms": {
+        "p50": 5028.477,
+        "p95": 5081.718
+      }
+    },
+    {
+      "sample": "dense",
+      "route": [
+        "ru",
+        "ru"
+      ],
+      "cache_hit": true,
+      "samples": 5,
+      "first_block_ms": {
+        "p50": 0.333,
+        "p95": 0.351
+      },
+      "full_slide_ms": {
+        "p50": 0.969,
+        "p95": 1.33
+      }
+    },
+    {
+      "sample": "dense",
+      "route": [
+        "ru",
+        "zh"
+      ],
+      "cache_hit": false,
+      "samples": 5,
+      "first_block_ms": {
+        "p50": 1211.807,
+        "p95": 1222.24
+      },
+      "full_slide_ms": {
+        "p50": 8602.083,
+        "p95": 9124.981
+      }
+    },
+    {
+      "sample": "dense",
+      "route": [
+        "ru",
+        "zh"
+      ],
+      "cache_hit": true,
+      "samples": 5,
+      "first_block_ms": {
+        "p50": 0.399,
+        "p95": 0.409
+      },
+      "full_slide_ms": {
+        "p50": 0.982,
+        "p95": 1.074
+      }
+    }
+  ],
+  "samples": [
+    {
+      "revision": 1,
+      "sample": "short",
+      "route": [
+        "ru",
+        "ru"
+      ],
+      "cache_hit": false,
+      "text_ready_ms": 0.004,
+      "translation_start_ms": 0.249,
+      "queue_ms": 0.245,
+      "model_ms": 1194.579,
+      "model_calls": 2,
+      "first_block_ms": 400.291,
+      "full_slide_ms": 1195.729,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 398.847,
+            "painted_ms": 400.186
+          },
+          "full": {
+            "ready_ms": 1195.027,
+            "painted_ms": 1195.616
+          }
+        },
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 398.847,
+            "painted_ms": 400.291
+          },
+          "full": {
+            "ready_ms": 1195.027,
+            "painted_ms": 1195.729
+          }
+        }
+      ]
+    },
+    {
+      "revision": 2,
+      "sample": "short",
+      "route": [
+        "ru",
+        "ru"
+      ],
+      "cache_hit": true,
+      "text_ready_ms": 0.003,
+      "translation_start_ms": 0.166,
+      "queue_ms": 0.163,
+      "model_ms": 0.0,
+      "model_calls": 0,
+      "first_block_ms": 0.428,
+      "full_slide_ms": 0.537,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.171,
+            "painted_ms": 0.385
+          },
+          "full": {
+            "ready_ms": 0.268,
+            "painted_ms": 0.485
+          }
+        },
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.171,
+            "painted_ms": 0.428
+          },
+          "full": {
+            "ready_ms": 0.268,
+            "painted_ms": 0.537
+          }
+        }
+      ]
+    },
+    {
+      "revision": 3,
+      "sample": "short",
+      "route": [
+        "ru",
+        "ru"
+      ],
+      "cache_hit": false,
+      "text_ready_ms": 0.001,
+      "translation_start_ms": 0.053,
+      "queue_ms": 0.053,
+      "model_ms": 1145.212,
+      "model_calls": 2,
+      "first_block_ms": 395.857,
+      "full_slide_ms": 1145.965,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 395.282,
+            "painted_ms": 395.769
+          },
+          "full": {
+            "ready_ms": 1145.378,
+            "painted_ms": 1145.86
+          }
+        },
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 395.282,
+            "painted_ms": 395.857
+          },
+          "full": {
+            "ready_ms": 1145.378,
+            "painted_ms": 1145.965
+          }
+        }
+      ]
+    },
+    {
+      "revision": 4,
+      "sample": "short",
+      "route": [
+        "ru",
+        "ru"
+      ],
+      "cache_hit": true,
+      "text_ready_ms": 0.001,
+      "translation_start_ms": 0.109,
+      "queue_ms": 0.108,
+      "model_ms": 0.0,
+      "model_calls": 0,
+      "first_block_ms": 0.445,
+      "full_slide_ms": 0.577,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.114,
+            "painted_ms": 0.249
+          },
+          "full": {
+            "ready_ms": 0.289,
+            "painted_ms": 0.519
+          }
+        },
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.114,
+            "painted_ms": 0.445
+          },
+          "full": {
+            "ready_ms": 0.289,
+            "painted_ms": 0.577
+          }
+        }
+      ]
+    },
+    {
+      "revision": 5,
+      "sample": "short",
+      "route": [
+        "ru",
+        "ru"
+      ],
+      "cache_hit": false,
+      "text_ready_ms": 0.001,
+      "translation_start_ms": 0.095,
+      "queue_ms": 0.094,
+      "model_ms": 1149.055,
+      "model_calls": 2,
+      "first_block_ms": 398.368,
+      "full_slide_ms": 1149.787,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 397.751,
+            "painted_ms": 398.267
+          },
+          "full": {
+            "ready_ms": 1149.237,
+            "painted_ms": 1149.674
+          }
+        },
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 397.751,
+            "painted_ms": 398.368
+          },
+          "full": {
+            "ready_ms": 1149.237,
+            "painted_ms": 1149.787
+          }
+        }
+      ]
+    },
+    {
+      "revision": 6,
+      "sample": "short",
+      "route": [
+        "ru",
+        "ru"
+      ],
+      "cache_hit": true,
+      "text_ready_ms": 0.002,
+      "translation_start_ms": 0.122,
+      "queue_ms": 0.12,
+      "model_ms": 0.0,
+      "model_calls": 0,
+      "first_block_ms": 0.296,
+      "full_slide_ms": 0.406,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.124,
+            "painted_ms": 0.253
+          },
+          "full": {
+            "ready_ms": 0.137,
+            "painted_ms": 0.352
+          }
+        },
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.124,
+            "painted_ms": 0.296
+          },
+          "full": {
+            "ready_ms": 0.137,
+            "painted_ms": 0.406
+          }
+        }
+      ]
+    },
+    {
+      "revision": 7,
+      "sample": "short",
+      "route": [
+        "ru",
+        "ru"
+      ],
+      "cache_hit": false,
+      "text_ready_ms": 0.0,
+      "translation_start_ms": 0.062,
+      "queue_ms": 0.062,
+      "model_ms": 1165.171,
+      "model_calls": 2,
+      "first_block_ms": 402.729,
+      "full_slide_ms": 1165.837,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 402.216,
+            "painted_ms": 402.628
+          },
+          "full": {
+            "ready_ms": 1165.304,
+            "painted_ms": 1165.725
+          }
+        },
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 402.216,
+            "painted_ms": 402.729
+          },
+          "full": {
+            "ready_ms": 1165.304,
+            "painted_ms": 1165.837
+          }
+        }
+      ]
+    },
+    {
+      "revision": 8,
+      "sample": "short",
+      "route": [
+        "ru",
+        "ru"
+      ],
+      "cache_hit": true,
+      "text_ready_ms": 0.002,
+      "translation_start_ms": 0.128,
+      "queue_ms": 0.127,
+      "model_ms": 0.0,
+      "model_calls": 0,
+      "first_block_ms": 0.339,
+      "full_slide_ms": 0.491,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.132,
+            "painted_ms": 0.282
+          },
+          "full": {
+            "ready_ms": 0.158,
+            "painted_ms": 0.417
+          }
+        },
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.132,
+            "painted_ms": 0.339
+          },
+          "full": {
+            "ready_ms": 0.158,
+            "painted_ms": 0.491
+          }
+        }
+      ]
+    },
+    {
+      "revision": 9,
+      "sample": "short",
+      "route": [
+        "ru",
+        "ru"
+      ],
+      "cache_hit": false,
+      "text_ready_ms": 0.001,
+      "translation_start_ms": 0.073,
+      "queue_ms": 0.072,
+      "model_ms": 1176.635,
+      "model_calls": 2,
+      "first_block_ms": 403.395,
+      "full_slide_ms": 1177.454,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 402.883,
+            "painted_ms": 403.301
+          },
+          "full": {
+            "ready_ms": 1176.799,
+            "painted_ms": 1177.346
+          }
+        },
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 402.883,
+            "painted_ms": 403.395
+          },
+          "full": {
+            "ready_ms": 1176.799,
+            "painted_ms": 1177.454
+          }
+        }
+      ]
+    },
+    {
+      "revision": 10,
+      "sample": "short",
+      "route": [
+        "ru",
+        "ru"
+      ],
+      "cache_hit": true,
+      "text_ready_ms": 0.001,
+      "translation_start_ms": 0.119,
+      "queue_ms": 0.118,
+      "model_ms": 0.0,
+      "model_calls": 0,
+      "first_block_ms": 0.409,
+      "full_slide_ms": 0.584,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.123,
+            "painted_ms": 0.338
+          },
+          "full": {
+            "ready_ms": 0.16,
+            "painted_ms": 0.501
+          }
+        },
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.123,
+            "painted_ms": 0.409
+          },
+          "full": {
+            "ready_ms": 0.16,
+            "painted_ms": 0.584
+          }
+        }
+      ]
+    },
+    {
+      "revision": 11,
+      "sample": "short",
+      "route": [
+        "ru",
+        "zh"
+      ],
+      "cache_hit": false,
+      "text_ready_ms": 0.001,
+      "translation_start_ms": 0.116,
+      "queue_ms": 0.115,
+      "model_ms": 2107.553,
+      "model_calls": 4,
+      "first_block_ms": 749.127,
+      "full_slide_ms": 2108.371,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 392.757,
+            "painted_ms": 393.166
+          },
+          "full": {
+            "ready_ms": 1515.807,
+            "painted_ms": 1516.312
+          }
+        },
+        {
+          "language": "zh",
+          "first": {
+            "ready_ms": 748.66,
+            "painted_ms": 749.127
+          },
+          "full": {
+            "ready_ms": 2107.888,
+            "painted_ms": 2108.371
+          }
+        }
+      ]
+    },
+    {
+      "revision": 12,
+      "sample": "short",
+      "route": [
+        "ru",
+        "zh"
+      ],
+      "cache_hit": true,
+      "text_ready_ms": 0.001,
+      "translation_start_ms": 0.137,
+      "queue_ms": 0.135,
+      "model_ms": 0.0,
+      "model_calls": 0,
+      "first_block_ms": 0.322,
+      "full_slide_ms": 0.441,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.14,
+            "painted_ms": 0.272
+          },
+          "full": {
+            "ready_ms": 0.171,
+            "painted_ms": 0.4
+          }
+        },
+        {
+          "language": "zh",
+          "first": {
+            "ready_ms": 0.166,
+            "painted_ms": 0.322
+          },
+          "full": {
+            "ready_ms": 0.174,
+            "painted_ms": 0.441
+          }
+        }
+      ]
+    },
+    {
+      "revision": 13,
+      "sample": "short",
+      "route": [
+        "ru",
+        "zh"
+      ],
+      "cache_hit": false,
+      "text_ready_ms": 0.0,
+      "translation_start_ms": 0.044,
+      "queue_ms": 0.044,
+      "model_ms": 2118.121,
+      "model_calls": 4,
+      "first_block_ms": 750.229,
+      "full_slide_ms": 2118.78,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 399.51,
+            "painted_ms": 399.894
+          },
+          "full": {
+            "ready_ms": 1499.903,
+            "painted_ms": 1500.346
+          }
+        },
+        {
+          "language": "zh",
+          "first": {
+            "ready_ms": 749.854,
+            "painted_ms": 750.229
+          },
+          "full": {
+            "ready_ms": 2118.378,
+            "painted_ms": 2118.78
+          }
+        }
+      ]
+    },
+    {
+      "revision": 14,
+      "sample": "short",
+      "route": [
+        "ru",
+        "zh"
+      ],
+      "cache_hit": true,
+      "text_ready_ms": 0.001,
+      "translation_start_ms": 0.124,
+      "queue_ms": 0.123,
+      "model_ms": 0.0,
+      "model_calls": 0,
+      "first_block_ms": 0.305,
+      "full_slide_ms": 0.403,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.127,
+            "painted_ms": 0.257
+          },
+          "full": {
+            "ready_ms": 0.156,
+            "painted_ms": 0.361
+          }
+        },
+        {
+          "language": "zh",
+          "first": {
+            "ready_ms": 0.139,
+            "painted_ms": 0.305
+          },
+          "full": {
+            "ready_ms": 0.159,
+            "painted_ms": 0.403
+          }
+        }
+      ]
+    },
+    {
+      "revision": 15,
+      "sample": "short",
+      "route": [
+        "ru",
+        "zh"
+      ],
+      "cache_hit": false,
+      "text_ready_ms": 0.0,
+      "translation_start_ms": 0.043,
+      "queue_ms": 0.043,
+      "model_ms": 2128.098,
+      "model_calls": 4,
+      "first_block_ms": 769.655,
+      "full_slide_ms": 2128.844,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 409.948,
+            "painted_ms": 410.362
+          },
+          "full": {
+            "ready_ms": 1533.173,
+            "painted_ms": 1533.617
+          }
+        },
+        {
+          "language": "zh",
+          "first": {
+            "ready_ms": 769.255,
+            "painted_ms": 769.655
+          },
+          "full": {
+            "ready_ms": 2128.355,
+            "painted_ms": 2128.844
+          }
+        }
+      ]
+    },
+    {
+      "revision": 16,
+      "sample": "short",
+      "route": [
+        "ru",
+        "zh"
+      ],
+      "cache_hit": true,
+      "text_ready_ms": 0.002,
+      "translation_start_ms": 0.104,
+      "queue_ms": 0.102,
+      "model_ms": 0.0,
+      "model_calls": 0,
+      "first_block_ms": 0.316,
+      "full_slide_ms": 0.431,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.108,
+            "painted_ms": 0.276
+          },
+          "full": {
+            "ready_ms": 0.168,
+            "painted_ms": 0.373
+          }
+        },
+        {
+          "language": "zh",
+          "first": {
+            "ready_ms": 0.16,
+            "painted_ms": 0.316
+          },
+          "full": {
+            "ready_ms": 0.172,
+            "painted_ms": 0.431
+          }
+        }
+      ]
+    },
+    {
+      "revision": 17,
+      "sample": "short",
+      "route": [
+        "ru",
+        "zh"
+      ],
+      "cache_hit": false,
+      "text_ready_ms": 0.001,
+      "translation_start_ms": 0.088,
+      "queue_ms": 0.087,
+      "model_ms": 2200.238,
+      "model_calls": 4,
+      "first_block_ms": 754.898,
+      "full_slide_ms": 2200.954,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 395.983,
+            "painted_ms": 396.397
+          },
+          "full": {
+            "ready_ms": 1544.677,
+            "painted_ms": 1545.171
+          }
+        },
+        {
+          "language": "zh",
+          "first": {
+            "ready_ms": 754.458,
+            "painted_ms": 754.898
+          },
+          "full": {
+            "ready_ms": 2200.551,
+            "painted_ms": 2200.954
+          }
+        }
+      ]
+    },
+    {
+      "revision": 18,
+      "sample": "short",
+      "route": [
+        "ru",
+        "zh"
+      ],
+      "cache_hit": true,
+      "text_ready_ms": 0.002,
+      "translation_start_ms": 0.113,
+      "queue_ms": 0.111,
+      "model_ms": 0.0,
+      "model_calls": 0,
+      "first_block_ms": 0.363,
+      "full_slide_ms": 0.49,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.118,
+            "painted_ms": 0.296
+          },
+          "full": {
+            "ready_ms": 0.171,
+            "painted_ms": 0.435
+          }
+        },
+        {
+          "language": "zh",
+          "first": {
+            "ready_ms": 0.164,
+            "painted_ms": 0.363
+          },
+          "full": {
+            "ready_ms": 0.175,
+            "painted_ms": 0.49
+          }
+        }
+      ]
+    },
+    {
+      "revision": 19,
+      "sample": "short",
+      "route": [
+        "ru",
+        "zh"
+      ],
+      "cache_hit": false,
+      "text_ready_ms": 0.001,
+      "translation_start_ms": 0.072,
+      "queue_ms": 0.071,
+      "model_ms": 2197.402,
+      "model_calls": 4,
+      "first_block_ms": 797.586,
+      "full_slide_ms": 2198.106,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 428.949,
+            "painted_ms": 429.327
+          },
+          "full": {
+            "ready_ms": 1575.341,
+            "painted_ms": 1575.758
+          }
+        },
+        {
+          "language": "zh",
+          "first": {
+            "ready_ms": 797.189,
+            "painted_ms": 797.586
+          },
+          "full": {
+            "ready_ms": 2197.691,
+            "painted_ms": 2198.106
+          }
+        }
+      ]
+    },
+    {
+      "revision": 20,
+      "sample": "short",
+      "route": [
+        "ru",
+        "zh"
+      ],
+      "cache_hit": true,
+      "text_ready_ms": 0.001,
+      "translation_start_ms": 0.113,
+      "queue_ms": 0.112,
+      "model_ms": 0.0,
+      "model_calls": 0,
+      "first_block_ms": 0.376,
+      "full_slide_ms": 0.503,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.117,
+            "painted_ms": 0.313
+          },
+          "full": {
+            "ready_ms": 0.141,
+            "painted_ms": 0.448
+          }
+        },
+        {
+          "language": "zh",
+          "first": {
+            "ready_ms": 0.133,
+            "painted_ms": 0.376
+          },
+          "full": {
+            "ready_ms": 0.145,
+            "painted_ms": 0.503
+          }
+        }
+      ]
+    },
+    {
+      "revision": 21,
+      "sample": "dense",
+      "route": [
+        "ru",
+        "ru"
+      ],
+      "cache_hit": false,
+      "text_ready_ms": 0.001,
+      "translation_start_ms": 0.074,
+      "queue_ms": 0.073,
+      "model_ms": 4938.899,
+      "model_calls": 4,
+      "first_block_ms": 614.416,
+      "full_slide_ms": 4939.964,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 613.863,
+            "painted_ms": 614.307
+          },
+          "full": {
+            "ready_ms": 4939.198,
+            "painted_ms": 4939.75
+          }
+        },
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 613.863,
+            "painted_ms": 614.416
+          },
+          "full": {
+            "ready_ms": 4939.198,
+            "painted_ms": 4939.964
+          }
+        }
+      ]
+    },
+    {
+      "revision": 22,
+      "sample": "dense",
+      "route": [
+        "ru",
+        "ru"
+      ],
+      "cache_hit": true,
+      "text_ready_ms": 0.001,
+      "translation_start_ms": 0.118,
+      "queue_ms": 0.117,
+      "model_ms": 0.0,
+      "model_calls": 0,
+      "first_block_ms": 0.327,
+      "full_slide_ms": 0.969,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.122,
+            "painted_ms": 0.276
+          },
+          "full": {
+            "ready_ms": 0.159,
+            "painted_ms": 0.83
+          }
+        },
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.122,
+            "painted_ms": 0.327
+          },
+          "full": {
+            "ready_ms": 0.159,
+            "painted_ms": 0.969
+          }
+        }
+      ]
+    },
+    {
+      "revision": 23,
+      "sample": "dense",
+      "route": [
+        "ru",
+        "ru"
+      ],
+      "cache_hit": false,
+      "text_ready_ms": 0.001,
+      "translation_start_ms": 0.083,
+      "queue_ms": 0.082,
+      "model_ms": 5080.451,
+      "model_calls": 4,
+      "first_block_ms": 637.517,
+      "full_slide_ms": 5081.718,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 637.013,
+            "painted_ms": 637.422
+          },
+          "full": {
+            "ready_ms": 5080.759,
+            "painted_ms": 5081.46
+          }
+        },
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 637.013,
+            "painted_ms": 637.517
+          },
+          "full": {
+            "ready_ms": 5080.759,
+            "painted_ms": 5081.718
+          }
+        }
+      ]
+    },
+    {
+      "revision": 24,
+      "sample": "dense",
+      "route": [
+        "ru",
+        "ru"
+      ],
+      "cache_hit": true,
+      "text_ready_ms": 0.002,
+      "translation_start_ms": 0.13,
+      "queue_ms": 0.128,
+      "model_ms": 0.0,
+      "model_calls": 0,
+      "first_block_ms": 0.343,
+      "full_slide_ms": 1.33,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.136,
+            "painted_ms": 0.271
+          },
+          "full": {
+            "ready_ms": 0.192,
+            "painted_ms": 1.051
+          }
+        },
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.136,
+            "painted_ms": 0.343
+          },
+          "full": {
+            "ready_ms": 0.192,
+            "painted_ms": 1.33
+          }
+        }
+      ]
+    },
+    {
+      "revision": 25,
+      "sample": "dense",
+      "route": [
+        "ru",
+        "ru"
+      ],
+      "cache_hit": false,
+      "text_ready_ms": 0.001,
+      "translation_start_ms": 0.092,
+      "queue_ms": 0.091,
+      "model_ms": 5027.403,
+      "model_calls": 4,
+      "first_block_ms": 638.635,
+      "full_slide_ms": 5028.477,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 638.082,
+            "painted_ms": 638.537
+          },
+          "full": {
+            "ready_ms": 5027.74,
+            "painted_ms": 5028.264
+          }
+        },
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 638.082,
+            "painted_ms": 638.635
+          },
+          "full": {
+            "ready_ms": 5027.74,
+            "painted_ms": 5028.477
+          }
+        }
+      ]
+    },
+    {
+      "revision": 26,
+      "sample": "dense",
+      "route": [
+        "ru",
+        "ru"
+      ],
+      "cache_hit": true,
+      "text_ready_ms": 0.001,
+      "translation_start_ms": 0.111,
+      "queue_ms": 0.11,
+      "model_ms": 0.0,
+      "model_calls": 0,
+      "first_block_ms": 0.351,
+      "full_slide_ms": 1.164,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.114,
+            "painted_ms": 0.291
+          },
+          "full": {
+            "ready_ms": 0.163,
+            "painted_ms": 0.972
+          }
+        },
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.114,
+            "painted_ms": 0.351
+          },
+          "full": {
+            "ready_ms": 0.163,
+            "painted_ms": 1.164
+          }
+        }
+      ]
+    },
+    {
+      "revision": 27,
+      "sample": "dense",
+      "route": [
+        "ru",
+        "ru"
+      ],
+      "cache_hit": false,
+      "text_ready_ms": 0.001,
+      "translation_start_ms": 0.077,
+      "queue_ms": 0.076,
+      "model_ms": 4977.135,
+      "model_calls": 4,
+      "first_block_ms": 657.712,
+      "full_slide_ms": 4978.195,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 657.22,
+            "painted_ms": 657.613
+          },
+          "full": {
+            "ready_ms": 4977.441,
+            "painted_ms": 4977.98
+          }
+        },
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 657.22,
+            "painted_ms": 657.712
+          },
+          "full": {
+            "ready_ms": 4977.441,
+            "painted_ms": 4978.195
+          }
+        }
+      ]
+    },
+    {
+      "revision": 28,
+      "sample": "dense",
+      "route": [
+        "ru",
+        "ru"
+      ],
+      "cache_hit": true,
+      "text_ready_ms": 0.001,
+      "translation_start_ms": 0.118,
+      "queue_ms": 0.116,
+      "model_ms": 0.0,
+      "model_calls": 0,
+      "first_block_ms": 0.317,
+      "full_slide_ms": 0.935,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.121,
+            "painted_ms": 0.267
+          },
+          "full": {
+            "ready_ms": 0.156,
+            "painted_ms": 0.797
+          }
+        },
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.121,
+            "painted_ms": 0.317
+          },
+          "full": {
+            "ready_ms": 0.156,
+            "painted_ms": 0.935
+          }
+        }
+      ]
+    },
+    {
+      "revision": 29,
+      "sample": "dense",
+      "route": [
+        "ru",
+        "ru"
+      ],
+      "cache_hit": false,
+      "text_ready_ms": 0.001,
+      "translation_start_ms": 0.057,
+      "queue_ms": 0.057,
+      "model_ms": 5039.323,
+      "model_calls": 4,
+      "first_block_ms": 625.368,
+      "full_slide_ms": 5040.364,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 624.837,
+            "painted_ms": 625.263
+          },
+          "full": {
+            "ready_ms": 5039.619,
+            "painted_ms": 5040.144
+          }
+        },
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 624.837,
+            "painted_ms": 625.368
+          },
+          "full": {
+            "ready_ms": 5039.619,
+            "painted_ms": 5040.364
+          }
+        }
+      ]
+    },
+    {
+      "revision": 30,
+      "sample": "dense",
+      "route": [
+        "ru",
+        "ru"
+      ],
+      "cache_hit": true,
+      "text_ready_ms": 0.001,
+      "translation_start_ms": 0.119,
+      "queue_ms": 0.118,
+      "model_ms": 0.0,
+      "model_calls": 0,
+      "first_block_ms": 0.333,
+      "full_slide_ms": 0.949,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.123,
+            "painted_ms": 0.282
+          },
+          "full": {
+            "ready_ms": 0.16,
+            "painted_ms": 0.808
+          }
+        },
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.123,
+            "painted_ms": 0.333
+          },
+          "full": {
+            "ready_ms": 0.16,
+            "painted_ms": 0.949
+          }
+        }
+      ]
+    },
+    {
+      "revision": 31,
+      "sample": "dense",
+      "route": [
+        "ru",
+        "zh"
+      ],
+      "cache_hit": false,
+      "text_ready_ms": 0.001,
+      "translation_start_ms": 0.089,
+      "queue_ms": 0.088,
+      "model_ms": 8556.373,
+      "model_calls": 8,
+      "first_block_ms": 1222.24,
+      "full_slide_ms": 8557.338,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 685.01,
+            "painted_ms": 686.21
+          },
+          "full": {
+            "ready_ms": 7396.823,
+            "painted_ms": 7397.318
+          }
+        },
+        {
+          "language": "zh",
+          "first": {
+            "ready_ms": 1221.11,
+            "painted_ms": 1222.24
+          },
+          "full": {
+            "ready_ms": 8556.957,
+            "painted_ms": 8557.338
+          }
+        }
+      ]
+    },
+    {
+      "revision": 32,
+      "sample": "dense",
+      "route": [
+        "ru",
+        "zh"
+      ],
+      "cache_hit": true,
+      "text_ready_ms": 0.002,
+      "translation_start_ms": 0.155,
+      "queue_ms": 0.153,
+      "model_ms": 0.0,
+      "model_calls": 0,
+      "first_block_ms": 0.408,
+      "full_slide_ms": 1.074,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.159,
+            "painted_ms": 0.35
+          },
+          "full": {
+            "ready_ms": 0.212,
+            "painted_ms": 0.982
+          }
+        },
+        {
+          "language": "zh",
+          "first": {
+            "ready_ms": 0.188,
+            "painted_ms": 0.408
+          },
+          "full": {
+            "ready_ms": 0.215,
+            "painted_ms": 1.074
+          }
+        }
+      ]
+    },
+    {
+      "revision": 33,
+      "sample": "dense",
+      "route": [
+        "ru",
+        "zh"
+      ],
+      "cache_hit": false,
+      "text_ready_ms": 0.001,
+      "translation_start_ms": 0.08,
+      "queue_ms": 0.08,
+      "model_ms": 8601.084,
+      "model_calls": 8,
+      "first_block_ms": 1171.353,
+      "full_slide_ms": 8602.083,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 649.518,
+            "painted_ms": 650.13
+          },
+          "full": {
+            "ready_ms": 7459.488,
+            "painted_ms": 7460.033
+          }
+        },
+        {
+          "language": "zh",
+          "first": {
+            "ready_ms": 1170.964,
+            "painted_ms": 1171.353
+          },
+          "full": {
+            "ready_ms": 8601.644,
+            "painted_ms": 8602.083
+          }
+        }
+      ]
+    },
+    {
+      "revision": 34,
+      "sample": "dense",
+      "route": [
+        "ru",
+        "zh"
+      ],
+      "cache_hit": true,
+      "text_ready_ms": 0.001,
+      "translation_start_ms": 0.149,
+      "queue_ms": 0.148,
+      "model_ms": 0.0,
+      "model_calls": 0,
+      "first_block_ms": 0.409,
+      "full_slide_ms": 1.022,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.153,
+            "painted_ms": 0.361
+          },
+          "full": {
+            "ready_ms": 0.208,
+            "painted_ms": 0.948
+          }
+        },
+        {
+          "language": "zh",
+          "first": {
+            "ready_ms": 0.19,
+            "painted_ms": 0.409
+          },
+          "full": {
+            "ready_ms": 0.213,
+            "painted_ms": 1.022
+          }
+        }
+      ]
+    },
+    {
+      "revision": 35,
+      "sample": "dense",
+      "route": [
+        "ru",
+        "zh"
+      ],
+      "cache_hit": false,
+      "text_ready_ms": 0.001,
+      "translation_start_ms": 0.077,
+      "queue_ms": 0.076,
+      "model_ms": 8421.603,
+      "model_calls": 8,
+      "first_block_ms": 1135.9,
+      "full_slide_ms": 8422.576,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 617.346,
+            "painted_ms": 617.744
+          },
+          "full": {
+            "ready_ms": 7281.702,
+            "painted_ms": 7282.353
+          }
+        },
+        {
+          "language": "zh",
+          "first": {
+            "ready_ms": 1135.508,
+            "painted_ms": 1135.9
+          },
+          "full": {
+            "ready_ms": 8422.172,
+            "painted_ms": 8422.576
+          }
+        }
+      ]
+    },
+    {
+      "revision": 36,
+      "sample": "dense",
+      "route": [
+        "ru",
+        "zh"
+      ],
+      "cache_hit": true,
+      "text_ready_ms": 0.001,
+      "translation_start_ms": 0.106,
+      "queue_ms": 0.105,
+      "model_ms": 0.0,
+      "model_calls": 0,
+      "first_block_ms": 0.289,
+      "full_slide_ms": 0.866,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.109,
+            "painted_ms": 0.245
+          },
+          "full": {
+            "ready_ms": 0.147,
+            "painted_ms": 0.792
+          }
+        },
+        {
+          "language": "zh",
+          "first": {
+            "ready_ms": 0.119,
+            "painted_ms": 0.289
+          },
+          "full": {
+            "ready_ms": 0.149,
+            "painted_ms": 0.866
+          }
+        }
+      ]
+    },
+    {
+      "revision": 37,
+      "sample": "dense",
+      "route": [
+        "ru",
+        "zh"
+      ],
+      "cache_hit": false,
+      "text_ready_ms": 0.001,
+      "translation_start_ms": 0.059,
+      "queue_ms": 0.058,
+      "model_ms": 8683.585,
+      "model_calls": 8,
+      "first_block_ms": 1211.807,
+      "full_slide_ms": 8684.502,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 629.79,
+            "painted_ms": 630.294
+          },
+          "full": {
+            "ready_ms": 7542.816,
+            "painted_ms": 7543.31
+          }
+        },
+        {
+          "language": "zh",
+          "first": {
+            "ready_ms": 1211.239,
+            "painted_ms": 1211.807
+          },
+          "full": {
+            "ready_ms": 8684.135,
+            "painted_ms": 8684.502
+          }
+        }
+      ]
+    },
+    {
+      "revision": 38,
+      "sample": "dense",
+      "route": [
+        "ru",
+        "zh"
+      ],
+      "cache_hit": true,
+      "text_ready_ms": 0.001,
+      "translation_start_ms": 0.157,
+      "queue_ms": 0.155,
+      "model_ms": 0.0,
+      "model_calls": 0,
+      "first_block_ms": 0.399,
+      "full_slide_ms": 0.982,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.16,
+            "painted_ms": 0.351
+          },
+          "full": {
+            "ready_ms": 0.225,
+            "painted_ms": 0.907
+          }
+        },
+        {
+          "language": "zh",
+          "first": {
+            "ready_ms": 0.205,
+            "painted_ms": 0.399
+          },
+          "full": {
+            "ready_ms": 0.228,
+            "painted_ms": 0.982
+          }
+        }
+      ]
+    },
+    {
+      "revision": 39,
+      "sample": "dense",
+      "route": [
+        "ru",
+        "zh"
+      ],
+      "cache_hit": false,
+      "text_ready_ms": 0.001,
+      "translation_start_ms": 0.075,
+      "queue_ms": 0.075,
+      "model_ms": 9123.983,
+      "model_calls": 8,
+      "first_block_ms": 1215.49,
+      "full_slide_ms": 9124.981,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 651.643,
+            "painted_ms": 652.024
+          },
+          "full": {
+            "ready_ms": 7972.956,
+            "painted_ms": 7975.186
+          }
+        },
+        {
+          "language": "zh",
+          "first": {
+            "ready_ms": 1215.098,
+            "painted_ms": 1215.49
+          },
+          "full": {
+            "ready_ms": 9124.565,
+            "painted_ms": 9124.981
+          }
+        }
+      ]
+    },
+    {
+      "revision": 40,
+      "sample": "dense",
+      "route": [
+        "ru",
+        "zh"
+      ],
+      "cache_hit": true,
+      "text_ready_ms": 0.001,
+      "translation_start_ms": 0.102,
+      "queue_ms": 0.101,
+      "model_ms": 0.0,
+      "model_calls": 0,
+      "first_block_ms": 0.355,
+      "full_slide_ms": 0.861,
+      "screens": [
+        {
+          "language": "ru",
+          "first": {
+            "ready_ms": 0.106,
+            "painted_ms": 0.311
+          },
+          "full": {
+            "ready_ms": 0.174,
+            "painted_ms": 0.793
+          }
+        },
+        {
+          "language": "zh",
+          "first": {
+            "ready_ms": 0.155,
+            "painted_ms": 0.355
+          },
+          "full": {
+            "ready_ms": 0.177,
+            "painted_ms": 0.861
+          }
+        }
+      ]
+    }
+  ]
+}
