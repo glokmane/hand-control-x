@@ -53,6 +53,13 @@ class PresentationDisplayTest(unittest.TestCase):
         self.app.processEvents()
         self.assertEqual(painted, [frame])
 
+    def test_overlay_is_positioned_above_the_show_without_accepting_focus(self):
+        view = PresentationDisplay(self.app, ("en", "zh"), None, preview_overlay=(18, 40, 550, 430))
+        self.addCleanup(view.preview.close)
+        self.assertEqual(view.preview.geometry().getRect(), (18, 40, 550, 430))
+        self.assertTrue(view.preview.windowFlags() & Qt.WindowType.WindowStaysOnTopHint)
+        self.assertTrue(view.preview.windowFlags() & Qt.WindowType.WindowDoesNotAcceptFocus)
+
     def test_routing_reconnect_and_primary_protection(self):
         if not {"presenter", "russian", "chinese"} <= self.screens.keys():
             self.skipTest("Qt offscreen platform does not provide multiple displays")

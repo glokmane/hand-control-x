@@ -121,7 +121,7 @@ class ProjectionWindow(SlidePanel):
 
 
 class PresentationDisplay:
-    def __init__(self, app, targets, screen_ids, painted=None):
+    def __init__(self, app, targets, screen_ids, painted=None, preview_overlay=None):
         if not screen_ids:
             self.preview = QWidget()
             self.preview.setWindowTitle("AIR MOUSE X · Presentation preview")
@@ -130,6 +130,11 @@ class PresentationDisplay:
             layout = QHBoxLayout(self.preview)
             for panel in self.panels:
                 layout.addWidget(panel)
+            if preview_overlay:
+                self.preview.setWindowFlags(Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint
+                                            | Qt.WindowType.WindowDoesNotAcceptFocus)
+                self.preview.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+                self.preview.setGeometry(*preview_overlay)
             self.preview.show()
             return
 

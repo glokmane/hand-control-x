@@ -124,6 +124,7 @@ def run(args, folder, stream):
               patch.object(live_presentation, "SlideCache", new_cache),
               patch.object(live_presentation.PowerPointSource, "prefetch_blocks", prefetch)):
             options = argparse.Namespace(powerpoint=True, capture_only=False, targets=route, screens=None,
+                                         preview_overlay=None,
                                          profile=args.profile, source="en", tesseract=None, tessdata=None)
             result = live_presentation.live(options, trace)
         timer.stop()

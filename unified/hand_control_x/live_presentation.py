@@ -58,7 +58,8 @@ def live(args, latency=None):
 
         app = QApplication([])
         display = PresentationDisplay(app, args.targets, args.screens,
-                                      painted=latency.painted if latency else None)
+                                      painted=latency.painted if latency else None,
+                                      preview_overlay=args.preview_overlay)
         models = Models(Profile(args.profile))
         cache = SlideCache(models, models.profile)
 
@@ -224,6 +225,8 @@ def main():
     parser.add_argument("--targets", nargs=2, choices=LANGUAGES, default=("ru", "zh"))
     parser.add_argument("--screens", nargs=2, metavar=("FIRST_ID", "SECOND_ID"),
                         help="Project --targets in order on two extended monitors from --list-screens")
+    parser.add_argument("--preview-overlay", nargs=4, type=int, metavar=("X", "Y", "WIDTH", "HEIGHT"),
+                        help="Pin the preview at the given Qt logical coordinates without taking focus")
     parser.add_argument("--profile", type=Path)
     parser.add_argument("--tesseract", type=Path)
     parser.add_argument("--tessdata", type=Path)
@@ -239,6 +242,10 @@ def main():
         parser.error("--latency-log requires live translation")
     if args.screens and args.screens[0] == args.screens[1]:
         parser.error("--screens requires two distinct monitor IDs")
+    if args.preview_overlay and (args.screens or args.capture_only or args.list_screens):
+        parser.error("--preview-overlay requires preview mode")
+    if args.preview_overlay and min(args.preview_overlay[2:]) <= 0:
+        parser.error("--preview-overlay requires positive WIDTH and HEIGHT")
     try:
         if args.list_screens:
             from .presentation_display import list_screens
