@@ -271,7 +271,8 @@ def main():
     parser.add_argument("--speech", action="store_true", help="Open a separate live microphone translation window")
     parser.add_argument("--microphone", type=int, metavar="ID", help="Input from --list-microphones (Windows default if omitted)")
     parser.add_argument("--speech-source", choices=("auto", *LANGUAGES), default="auto")
-    parser.add_argument("--speech-target", choices=LANGUAGES, default="en")
+    parser.add_argument("--speech-target", choices=LANGUAGES, default="zh",
+                        help="Speech translation language (default: zh)")
     parser.add_argument("--speech-original", action="store_true", help="Show the original under the speech translation")
     args = parser.parse_args()
     if sys.platform != "win32":

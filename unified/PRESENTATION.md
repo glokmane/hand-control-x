@@ -86,13 +86,13 @@ $py = '.\release\windows\.venv-win312\Scripts\python.exe'
 & $py -m hand_control_x.live_presentation --list-microphones
 ```
 
-Запустите показ PowerPoint. В примере слайды с русского переводятся на английский и китайский. Язык речи определяется автоматически, перевод речи выводится на английском. Замените `1` на номер подключённого входа или опустите `--microphone 1`, чтобы использовать микрофон Windows по умолчанию.
+Запустите показ PowerPoint. В примере слайды с русского переводятся на английский и китайский. Язык речи определяется автоматически, перевод речи по умолчанию выводится на китайском. Замените `1` на номер подключённого входа или опустите `--microphone 1`, чтобы использовать микрофон Windows по умолчанию.
 
 ```powershell
-& $py -m hand_control_x.live_presentation --powerpoint --source ru --targets en zh --profile subtitle-profile.example.json --speech --microphone 1 --speech-source auto --speech-target en
+& $py -m hand_control_x.live_presentation --powerpoint --source ru --targets en zh --profile subtitle-profile.example.json --speech --microphone 1 --speech-source auto --speech-target zh
 ```
 
-Окна можно перетащить на разные экраны. Для показа в защищённом просмотре возьмите команду `--region` с `--preview-overlay` выше и добавьте `--speech --microphone 1 --speech-target en`. Оба окна разделят заданную область поверх показа. При смене слайда обновляется только окно презентации. `--speech-original` добавляет оригинал под переводом речи. Закрытие окна речи останавливает запись с микрофона, а закрытие окна слайдов завершает сеанс. [Настройка моделей и голосовых субтитров](SUBTITLES.md).
+Окна можно перетащить на разные экраны. Для показа в защищённом просмотре возьмите команду `--region` с `--preview-overlay` выше и добавьте `--speech --microphone 1 --speech-target zh`. Оба окна разделят заданную область поверх показа. При смене слайда обновляется только окно презентации. `--speech-original` добавляет оригинал под переводом речи. Закрытие окна речи останавливает запись с микрофона, а закрытие окна слайдов завершает сеанс. [Настройка моделей и голосовых субтитров](SUBTITLES.md).
 
 Для OCR установите Tesseract и языковые файлы `eng`, `rus` и `chi_sim`. Можно явно указать `--tesseract C:\path\tesseract.exe --tessdata C:\path\tessdata_fast`. Для стандартной установки Mannheim путь к бинарнику определяется автоматически. Язык OCR задаётся `--source`.
 
