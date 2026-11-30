@@ -1,4 +1,5 @@
 import tempfile
+from importlib.util import find_spec
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
@@ -20,6 +21,19 @@ class SubtitleTest(unittest.TestCase):
         microphone._capture(b"\x02\x00", 1, None, status)
         self.assertEqual(slow.get_nowait()[1:], (1, b"\x02\x00"))
         self.assertEqual(fast.get_nowait()[1:], (0, b"\x01\x00"))
+
+    @unittest.skipUnless(find_spec("av"), "PyAV is an optional speech dependency")
+    def test_native_stereo_input_becomes_contiguous_mono_16khz(self):
+        microphone = Microphone(9)
+        inbox = microphone.subscribe(4)
+        capture = microphone._resampling_callback(48000, 2)
+        status = SimpleNamespace(input_overflow=False)
+        for _ in range(2):
+            capture(bytes(12000 * 2 * 2), 12000, None, status)
+        _, first, initial_pcm = inbox.get_nowait()
+        _, second, pcm = inbox.get_nowait()
+        self.assertEqual(second - first, len(initial_pcm) // 2)
+        self.assertEqual(len(pcm), 4000 * 2)
 
     def test_correction_translation_offsets_export_and_hud(self):
         profile = Profile()

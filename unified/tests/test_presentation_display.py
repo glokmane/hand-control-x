@@ -60,6 +60,24 @@ class PresentationDisplayTest(unittest.TestCase):
         self.assertTrue(view.preview.windowFlags() & Qt.WindowType.WindowStaysOnTopHint)
         self.assertTrue(view.preview.windowFlags() & Qt.WindowType.WindowDoesNotAcceptFocus)
 
+    def test_speech_window_keeps_its_text_when_the_slide_changes(self):
+        view = PresentationDisplay(self.app, ("ru", "zh"), None, preview_overlay=(0, 10, 760, 200),
+                                   speech=("Test microphone", "en"))
+        self.addCleanup(view.preview.close)
+        self.addCleanup(view.speech.close)
+        self.assertTrue(view.preview.isVisible() and view.speech.isVisible())
+        self.assertFalse(view.preview.frameGeometry().intersects(view.speech.frameGeometry()))
+        view.speech.render("Spoken phrase", "")
+        view.render(PreviewFrame(1, 0, ("Слайд",), True, 0))
+        view.clear()
+        self.assertEqual(view.speech.caption.label.text(), "Spoken phrase")
+        self.assertEqual(view.panels[0].label.text(), "")
+        closed = []
+        view.speech.closed.connect(lambda: closed.append(True))
+        view.speech.close()
+        self.assertEqual(closed, [True])
+        self.assertTrue(view.preview.isVisible())
+
     def test_routing_reconnect_and_primary_protection(self):
         if not {"presenter", "russian", "chinese"} <= self.screens.keys():
             self.skipTest("Qt offscreen platform does not provide multiple displays")

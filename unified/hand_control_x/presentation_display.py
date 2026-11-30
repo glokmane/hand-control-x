@@ -5,8 +5,8 @@ from hashlib import sha256
 import sys
 from time import perf_counter_ns
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QScrollArea, QWidget
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QScrollArea, QVBoxLayout, QWidget
 
 
 class MeasuredLabel(QLabel):
@@ -120,10 +120,51 @@ class ProjectionWindow(SlidePanel):
             self.show()
 
 
+class PreviewWindow(QWidget):
+    closed = Signal()
+
+    def closeEvent(self, event):
+        super().closeEvent(event)
+        self.closed.emit()
+
+    def pin(self):
+        self.setWindowFlags(Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint
+                            | Qt.WindowType.WindowDoesNotAcceptFocus)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+
+
+class SpeechWindow(PreviewWindow):
+    def __init__(self, microphone, target):
+        super().__init__()
+        self.setWindowTitle(f"AIR MOUSE X · Микрофон → {target.upper()}")
+        self.setAttribute(Qt.WidgetAttribute.WA_QuitOnClose, False)
+        layout = QVBoxLayout(self)
+        device = QLabel(microphone)
+        device.setTextFormat(Qt.TextFormat.PlainText)
+        device.setToolTip(microphone)
+        device.setWordWrap(True)
+        layout.addWidget(device)
+        self.caption = SlidePanel(target)
+        self.caption.clear()
+        layout.addWidget(self.caption)
+        self.status = QLabel()
+        self.status.setTextFormat(Qt.TextFormat.PlainText)
+        self.status.setWordWrap(True)
+        layout.addWidget(self.status)
+
+    def render(self, text, status):
+        if text != self.caption.label.text():
+            self.caption.label.setText(text)
+            self.caption.verticalScrollBar().setValue(0)
+        self.status.setText(status)
+        self.status.setVisible(bool(status))
+
+
 class PresentationDisplay:
-    def __init__(self, app, targets, screen_ids, painted=None, preview_overlay=None):
+    def __init__(self, app, targets, screen_ids, painted=None, preview_overlay=None, speech=None):
         if not screen_ids:
-            self.preview = QWidget()
+            self.preview = PreviewWindow()
+            self.speech = SpeechWindow(*speech) if speech else None
             self.preview.setWindowTitle("AIR MOUSE X · Presentation preview")
             self.preview.resize(960, 400)
             self.panels = [SlidePanel(language, painted=painted) for language in targets]
@@ -131,9 +172,21 @@ class PresentationDisplay:
             for panel in self.panels:
                 layout.addWidget(panel)
             if preview_overlay:
-                self.preview.setWindowFlags(Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint
-                                            | Qt.WindowType.WindowDoesNotAcceptFocus)
-                self.preview.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+                self.preview.pin()
+            if self.speech is not None:
+                if preview_overlay:
+                    self.speech.pin()
+                    x, y, width, height = preview_overlay
+                else:
+                    area = app.primaryScreen().availableGeometry().adjusted(16, 16, -16, -16)
+                    width = area.width()
+                    height = min(400, area.height() // 2)
+                    x, y = area.x(), area.bottom() - height + 1
+                slide_width = (width - 16) * 3 // 5
+                self.preview.setGeometry(x, y, slide_width, height)
+                self.speech.setGeometry(x + slide_width + 16, y, width - slide_width - 16, height)
+                self.speech.show()
+            elif preview_overlay:
                 self.preview.setGeometry(*preview_overlay)
             self.preview.show()
             return

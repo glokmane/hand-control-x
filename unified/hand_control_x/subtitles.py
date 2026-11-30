@@ -76,6 +76,7 @@ class Models:
         self.context = deque(maxlen=3)
         self.next_id = 1
         self.translation_error = None
+        self._translation_lock = threading.Lock()
 
     @cached_property
     def whisper(self):
@@ -105,10 +106,11 @@ class Models:
         return tokenizer, model
 
     def warm_translation(self):
-        try:
-            _ = self.translator
-        except Exception as exc:
-            self.translation_error = exc
+        with self._translation_lock:
+            try:
+                _ = self.translator
+            except Exception as exc:
+                self.translation_error = exc
 
     def reset_context(self):
         self.last_language = None
@@ -119,16 +121,18 @@ class Models:
             return text
         import torch
 
-        if self.translation_error is not None:
-            raise RuntimeError(str(self.translation_error))
-        tokenizer, model = self.translator
-        tokenizer.src_lang = LANGUAGES[source]
-        inputs = tokenizer(text, return_tensors="pt")
-        token = tokenizer.convert_tokens_to_ids(LANGUAGES[target])
-        with torch.inference_mode():
-            limit = min(192, max(32, 4 * inputs.input_ids.shape[-1]))
-            output = model.generate(**inputs, forced_bos_token_id=token, max_new_tokens=limit)
-        text_translated = tokenizer.decode(output[0], skip_special_tokens=True)
+        # The tokenizer's source language and lazy model loading are shared by both workers.
+        with self._translation_lock:
+            if self.translation_error is not None:
+                raise RuntimeError(str(self.translation_error))
+            tokenizer, model = self.translator
+            tokenizer.src_lang = LANGUAGES[source]
+            inputs = tokenizer(text, return_tensors="pt")
+            token = tokenizer.convert_tokens_to_ids(LANGUAGES[target])
+            with torch.inference_mode():
+                limit = min(192, max(32, 4 * inputs.input_ids.shape[-1]))
+                output = model.generate(**inputs, forced_bos_token_id=token, max_new_tokens=limit)
+            text_translated = tokenizer.decode(output[0], skip_special_tokens=True)
         return self.profile.apply_translation_terms(text_translated, text, source, target)
 
     def recognize(self, audio, offset, source, target, report):
@@ -251,9 +255,10 @@ def cue_text(cue, show_original):
 
 
 class LiveSubtitles:
-    def __init__(self, microphone, options):
+    def __init__(self, microphone, options, models=None):
         self.microphone = microphone
         self.options = options
+        self.models = models
         self.settings = (options.subtitle_source, options.subtitle_target)
         self.enabled = options.subtitles
         self.generation = 0
@@ -315,7 +320,7 @@ class LiveSubtitles:
     def _run(self):
         inbox = None
         try:
-            models = Models(Profile(self.options.subtitle_profile))
+            models = self.models if self.models is not None else Models(Profile(self.options.subtitle_profile))
             detector = PhraseDetector()
             _ = models.whisper
             models.warm_translation()
