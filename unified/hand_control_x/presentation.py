@@ -139,13 +139,15 @@ def split_marker(block):
     return prefix, block[len(prefix):]
 
 
-def translate_block(models, cache, text, source, target):
+def translate_block(models, cache, text, source, target, can_start=lambda: True):
     if source == target:
         return text, 0, 0
     key = (getattr(cache, "scope", None), source, target, text)
     cached = cache.get(key)
     if cached is not None:
         return cached, 0, 0
+    if not can_start():
+        return None
     started = perf_counter_ns()
     translated = models.translate(text, source, target)
     spent = perf_counter_ns() - started
@@ -155,8 +157,7 @@ def translate_block(models, cache, text, source, target):
     return translated, 1, spent
 
 
-def translate_slide(job, models, cache, emit, obsolete=lambda: False):
-    """Only the translation worker owns the model and the session cache."""
+def translate_slide(job, models, cache, emit, obsolete=lambda: False, can_start=lambda: True):
     started = perf_counter_ns()
     if job.cache_hit is False:
         cache.clear()  # A cold cache with a warm model, controlled per sample.
@@ -169,11 +170,12 @@ def translate_slide(job, models, cache, emit, obsolete=lambda: False):
         for target, blocks in translated.items():
             if obsolete():
                 return None
-            translated_text, calls, spent = translate_block(models, cache, text, job.source, target)
+            result = translate_block(models, cache, text, job.source, target, can_start)
+            if result is None or obsolete():
+                return None
+            translated_text, calls, spent = result
             model_calls += calls
             translation_ns += spent
-            if obsolete():
-                return None
             blocks.append(prefix + translated_text)
             ready = perf_counter_ns()
             for screen, language in enumerate(job.route):

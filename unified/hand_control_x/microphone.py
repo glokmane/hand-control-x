@@ -6,6 +6,7 @@ import time
 
 
 RATE = 16000
+SUBTITLE_BLOCK_MS = 32
 
 
 def input_devices():
@@ -21,9 +22,10 @@ def input_devices():
 
 
 class Microphone(threading.Thread):
-    def __init__(self, device=None):
+    def __init__(self, device=None, *, block_ms=250):
         super().__init__(daemon=True)
         self.device = device
+        self.block_ms = block_ms
         self._lock = threading.Lock()
         self._stop_event = threading.Event()
         self._wake = threading.Event()
@@ -129,8 +131,10 @@ class Microphone(threading.Thread):
                 callback = self._capture if (rate, channels) == (RATE, 1) else self._resampling_callback(rate, channels)
                 self._reopened = True
                 started = time.monotonic()
-                with sd.RawInputStream(device=self.device, samplerate=rate, blocksize=round(rate / 4),
-                                       dtype="int16", channels=channels, callback=callback) as stream:
+                with sd.RawInputStream(device=self.device, samplerate=rate,
+                                       blocksize=round(rate * self.block_ms / 1000),
+                                       dtype="int16", channels=channels, callback=callback,
+                                       latency="low" if self.block_ms == SUBTITLE_BLOCK_MS else None) as stream:
                     self.status = "on"
                     while self._queues and not self._stop_event.is_set():
                         if not stream.active or time.monotonic() - max(self._last, started) > 2:

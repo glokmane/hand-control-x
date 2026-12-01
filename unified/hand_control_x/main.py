@@ -90,7 +90,7 @@ def compose_frame(frame, gpanel_img, spanel_img):
 
 
 def main(argv=None):
-    from .microphone import Microphone
+    from .microphone import Microphone, SUBTITLE_BLOCK_MS
     from .subtitles import LANGUAGES, LiveSubtitles, add_options, validate_export, validate_paths
     from .subtitle_display import Obs, Overlay, hud as subtitles_on_canvas
 
@@ -131,7 +131,7 @@ def main(argv=None):
     pipeline.start()
 
     # --- голос: необязательная часть (Vosk + микрофон) ---
-    microphone = Microphone()
+    microphone = Microphone(block_ms=SUBTITLE_BLOCK_MS if options.subtitles else 250)
     microphone.start()
     subtitles = LiveSubtitles(microphone, options)
     obs = Obs(options.subtitle_obs) if options.subtitle_obs else None

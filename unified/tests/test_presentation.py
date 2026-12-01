@@ -33,6 +33,19 @@ class PresentationTest(unittest.TestCase):
         stats = translate_slide(repeat, models, cache, lambda _frame: None)
         self.assertEqual(stats["model_calls"], 0)
 
+    def test_slide_yields_before_an_uncached_translation(self):
+        class Translator:
+            def translate(self, text, source, target):
+                return text.upper()
+
+        model, cache = Translator(), {}
+        first = SlideJob(1, "live", ("cached",), ("ru",), None, 0, 0)
+        translate_slide(first, model, cache, lambda _: None)
+        next_slide = SlideJob(2, "live", ("cached", "new"), ("ru",), None, 0, 0)
+        frames = []
+        result = translate_slide(next_slide, model, cache, frames.append, can_start=lambda: False)
+        self.assertIsNone(result)
+        self.assertEqual([frame.blocks for frame in frames], [("CACHED",)])
 
     def test_live_cache_reuses_blocks_across_slides_and_edits(self):
         class Translator:

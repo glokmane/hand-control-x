@@ -11,7 +11,7 @@ from threading import Event
 from time import monotonic, perf_counter_ns
 from types import SimpleNamespace
 
-from .microphone import Microphone, input_devices
+from .microphone import Microphone, SUBTITLE_BLOCK_MS, input_devices
 from .presentation import (SlideCache, SlideJob, Transition, elapsed_ms, split_marker,
                            translate_block, translate_slide)
 from .slide_capture import PowerPointSource, ScreenSource, SlideText, Tesseract
@@ -59,7 +59,9 @@ def live(args, latency=None):
 
         from .presentation_display import PresentationDisplay
 
-        models = Models(Profile(args.profile))
+        models = Models(Profile(args.profile), realtime=True,
+                        use_pytorch=getattr(args, "translation_backend", "auto") == "pytorch",
+                        speech_model=getattr(args, "speech_model", None))
         cache = SlideCache(models, models.profile)
         speech_display = None
         if args.speech:
@@ -68,7 +70,7 @@ def live(args, latency=None):
                 device_name = input_devices().get(args.microphone)
                 if device_name is None:
                     raise RuntimeError(f"Audio input {args.microphone} unavailable. Use --list-microphones.")
-            microphone = Microphone(args.microphone)
+            microphone = Microphone(args.microphone, block_ms=SUBTITLE_BLOCK_MS)
             options = SimpleNamespace(subtitles=False, subtitle_source=args.speech_source,
                                       subtitle_target=args.speech_target, subtitle_original=args.speech_original,
                                       subtitle_profile=args.profile, subtitle_export=None)
@@ -80,6 +82,7 @@ def live(args, latency=None):
                                       preview_overlay=args.preview_overlay, speech=speech_display)
         if speech is not None:
             speech_timer = QTimer()
+            speech_timer.setTimerType(Qt.TimerType.PreciseTimer)
             speech_timer.timeout.connect(lambda: display.speech.render(*speech.text()))
 
             def disable_speech():
@@ -153,8 +156,15 @@ def live(args, latency=None):
                 report_translation(revision, {"model_calls": 0, "model_ms": 0, "cache_hit": True})
                 return
             operation = cancel
+
+            def wait_for_speech():
+                if speech is not None:
+                    while not operation.is_set() and not speech.ready_for_slides.wait(0.016):
+                        pass
+                return not operation.is_set()
+
             translations.replace(revision, lambda: translate_slide(
-                job, models, cache, frames.ready.emit, operation.is_set
+                job, models, cache, frames.ready.emit, obsolete=operation.is_set, can_start=wait_for_speech
             ))
 
     def recognize(image):
@@ -187,6 +197,7 @@ def live(args, latency=None):
         nonlocal prefetch_after
         if (args.capture_only or not targets or not isinstance(source, PowerPointSource)
                 or translations.active is not None or translations.pending is not None
+                or (speech is not None and not speech.ready_for_slides.is_set())
                 or ocr_jobs.active is not None or monotonic() < prefetch_after):
             return
         if not prefetch:
@@ -215,11 +226,7 @@ def live(args, latency=None):
             ocr_jobs = Latest(ocr_worker)
             translations = Latest(translation_worker)
             if not args.capture_only and targets:
-                # Queue model warm-up before capture. A slide can replace the pending job.
-                def warmup():
-                    for target in targets:
-                        models.translate("Presentation ready.", args.source, target)
-                translations.replace(transition.revision, warmup)
+                translations.replace(transition.revision, models.warm_translation)
             timer = QTimer()
             timer.timeout.connect(tick)
             timer.start(25)
@@ -228,7 +235,7 @@ def live(args, latency=None):
                 if speech is not None:
                     microphone.start()
                     speech.change(enabled=True)
-                    speech_timer.start(50)
+                    speech_timer.start(16)
                 app.exec()
             finally:
                 signal.signal(signal.SIGINT, old_handler)
@@ -268,9 +275,12 @@ def main():
     parser.add_argument("--tesseract", type=Path)
     parser.add_argument("--tessdata", type=Path)
     parser.add_argument("--latency-log", type=Path, help="Write per-slide Qt paint timings to a new JSONL file")
+    parser.add_argument("--translation-backend", choices=("auto", "pytorch"), default="auto",
+                        help="Use local CTranslate2 INT8 weights if available, or force PyTorch")
     parser.add_argument("--speech", action="store_true", help="Open a separate live microphone translation window")
     parser.add_argument("--microphone", type=int, metavar="ID", help="Input from --list-microphones (Windows default if omitted)")
     parser.add_argument("--speech-source", choices=("auto", *LANGUAGES), default="auto")
+    parser.add_argument("--speech-model", choices=("base", "small"), help="Faster Whisper model (default: base)")
     parser.add_argument("--speech-target", choices=LANGUAGES, default="zh",
                         help="Speech translation language (default: zh)")
     parser.add_argument("--speech-original", action="store_true", help="Show the original under the speech translation")

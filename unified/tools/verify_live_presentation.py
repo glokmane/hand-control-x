@@ -52,8 +52,8 @@ def run(args, folder, stream):
         cleanup.callback(deck.Close)
         build_deck(deck, folder / "image.png")
         deck.Slides.Add(4, 12).Shapes.AddTextbox(1, 35, 30, 630, 60).TextFrame.TextRange.Text = "Intermission"
-        deck.Saved = -1
         deck.SlideShowSettings.ShowType = 2
+        deck.SaveAs(str(folder / "probe.pptx"))
         show = deck.SlideShowSettings.Run()
         cleanup.callback(show.View.Exit)
         app = QApplication(["probe", "-platform", "offscreen"])
@@ -125,6 +125,7 @@ def run(args, folder, stream):
               patch.object(live_presentation.PowerPointSource, "prefetch_blocks", prefetch)):
             options = argparse.Namespace(powerpoint=True, capture_only=False, targets=route, screens=None,
                                          preview_overlay=None, speech=False,
+                                         translation_backend=args.translation_backend,
                                          profile=args.profile, source="en", tesseract=None, tessdata=None)
             result = live_presentation.live(options, trace)
         timer.stop()
@@ -138,6 +139,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--second-language", choices=("ru", "zh"), default="zh")
+    parser.add_argument("--translation-backend", choices=("auto", "pytorch"), default="auto")
     parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--soak-seconds", type=int, default=0)
     parser.add_argument("--profile", type=Path, default=Path("subtitle-profile.example.json"))

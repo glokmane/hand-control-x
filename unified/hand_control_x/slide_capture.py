@@ -1,5 +1,7 @@
 """Text sources for the live presentation mode."""
+from collections import OrderedDict
 from dataclasses import dataclass
+from hashlib import blake2b
 from io import BytesIO
 from inspect import signature
 import os
@@ -22,6 +24,20 @@ class SlideText:
 
 def paragraphs(text):
     return tuple(line.strip() for line in re.split(r"[\r\n\v]+", text) if line.strip())
+
+
+def ocr_paragraphs(text):
+    blocks = []
+    for paragraph in re.split(r"\n[^\S\n]*\n", text.replace("\f", "")):
+        lines = []
+        for line in paragraphs(paragraph):
+            if lines and re.match(r"(?:[•●▪*–-]|\d+[.)])\s", line):
+                blocks.append(" ".join(lines))
+                lines.clear()
+            lines.append(line)
+        if lines:
+            blocks.append(" ".join(lines))
+    return tuple(blocks)
 
 
 def text_blocks(text_range):
@@ -274,8 +290,13 @@ class Tesseract:
         local_data = local / "tessdata-fast"
         self.data = data or (local_data if local_data.is_dir() else None)
         self.options = ["--tessdata-dir", str(self.data)] if self.data else []
+        self.cached = OrderedDict()
 
     def recognize(self, image):
+        key = (image.mode, image.size, blake2b(image.tobytes(), digest_size=16).digest())
+        if key in self.cached:
+            self.cached.move_to_end(key)
+            return self.cached[key]
         raw = BytesIO()
         image.save(raw, format="PNG", compress_level=1)
         result = subprocess.run(
@@ -285,4 +306,8 @@ class Tesseract:
         )
         if result.returncode:
             raise RuntimeError(result.stderr.decode("utf-8", errors="replace").strip())
-        return paragraphs(result.stdout.decode("utf-8").replace("\f", ""))
+        blocks = ocr_paragraphs(result.stdout.decode("utf-8"))
+        self.cached[key] = blocks
+        if len(self.cached) > 16:
+            self.cached.popitem(last=False)
+        return blocks

@@ -6,7 +6,7 @@ from unittest.mock import patch
 from PIL import Image, ImageDraw
 
 from hand_control_x.live_presentation import Latest
-from hand_control_x.slide_capture import ScreenSource, slide_blocks, text_blocks
+from hand_control_x.slide_capture import ScreenSource, Tesseract, slide_blocks, text_blocks
 
 
 def items(*entries):
@@ -36,6 +36,19 @@ class SlideCaptureTest(TestCase):
         text = NS(Text="Open\rChoose 120 Hz", ParagraphFormat=NS(Bullet=NS(Type=-2)),
                   Paragraphs=lambda index, _: NS(ParagraphFormat=NS(Bullet=bullets[index - 1])))
         self.assertEqual(text_blocks(text), ("• Open", "3. Choose 120 Hz"))
+
+    def test_ocr_groups_wrapped_lines_and_reuses_identical_images(self):
+        image = Image.new("RGB", (4, 4), "white")
+        ocr = Tesseract("en", executable="tesseract-test")
+        response = NS(returncode=0, stdout=b"Title\r\n\r\n1. A long line\r\nwraps\r\n2. A new item\f")
+        with patch("hand_control_x.slide_capture.subprocess.run", return_value=response) as run:
+            expected = ("Title", "1. A long line wraps", "2. A new item")
+            self.assertEqual(ocr.recognize(image), expected)
+            self.assertEqual(ocr.recognize(image.copy()), expected)
+            run.assert_called_once()
+            image.putpixel((0, 0), (0, 0, 0))
+            ocr.recognize(image)
+            self.assertEqual(run.call_count, 2)
 
     def test_pixel_source_debounces_changes_and_submits_once(self):
         blank = Image.new("RGB", (400, 200), "white")

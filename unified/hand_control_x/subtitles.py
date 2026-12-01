@@ -1,7 +1,7 @@
 """Live subtitles and offline WAV transcription for AIR MOUSE X."""
 import argparse
 from collections import deque
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from functools import cached_property
 from html import escape
 import json
@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import queue
 import re
+import sys
 import threading
 import time
 
@@ -69,9 +70,51 @@ class Profile:
         return text
 
 
+def live_whisper_class(base, max_frames=640):
+    class LiveWhisper(base):
+        language_encoding = None
+        detecting = False
+
+        def detect_language(self, audio=None, features=None, **options):
+            if audio is None or features is not None or options:
+                return super().detect_language(audio=audio, features=features, **options)
+            # Use the same mel frames that transcribe() sends to the encoder.
+            features = self.feature_extractor(audio)[..., :-1]
+            self.detecting = True
+            try:
+                return super().detect_language(features=features)
+            finally:
+                self.detecting = False
+
+        def encode(self, features):
+            # Faster Whisper pads to 30 seconds. Keep the whole signal and
+            # skip most of the zero padding for the short live phrases.
+            if features.shape[-1] > max_frames and not np.any(features[..., max_frames:]):
+                features = features[..., :max_frames]
+            cached, self.language_encoding = self.language_encoding, None
+            if cached is not None and np.array_equal(cached[0], features):
+                return cached[1]
+            encoded = super().encode(features)
+            if self.detecting:
+                self.language_encoding = (features.copy(), encoded)
+            return encoded
+
+    return LiveWhisper
+
+
 class Models:
-    def __init__(self, profile):
+    def __init__(self, profile, *, realtime=False, use_pytorch=False, speech_model=None):
         self.profile = profile
+        self.realtime = realtime
+        self.speech_model = speech_model or ("base" if realtime else "small")
+        self.allow_small_fallback = realtime and speech_model is None
+        self.int8 = None
+        if realtime and not use_pytorch:
+            from .slide_translation import Int8Models, local_int8_directory
+
+            if directory := local_int8_directory():
+                self.int8 = Int8Models(directory, profile, workers=2)
+                self.cache_version = self.int8.cache_version
         self.last_language = None
         self.context = deque(maxlen=3)
         self.next_id = 1
@@ -81,9 +124,26 @@ class Models:
     @cached_property
     def whisper(self):
         from faster_whisper import WhisperModel
+        from huggingface_hub.errors import HfHubHTTPError
 
         threads = min(6, max(1, (os.cpu_count() or 2) // 2))
-        return WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=threads)
+        settings = {"device": "cpu", "compute_type": "int8", "cpu_threads": threads}
+        if not self.realtime:
+            return WhisperModel(self.speech_model, **settings)
+        try:
+            model = live_whisper_class(WhisperModel, 640 if self.speech_model == "base" else 720)
+            whisper = model(self.speech_model, **settings)
+        except (OSError, HfHubHTTPError) as exc:
+            if not self.allow_small_fallback:
+                raise
+            print(f"Whisper base unavailable, using local small: {exc}", file=sys.stderr)
+            self.speech_model = "small"
+            whisper = live_whisper_class(WhisperModel, 720)("small", local_files_only=True, **settings)
+        warmup, _ = whisper.transcribe(np.zeros(RATE, dtype=np.float32), language="en", beam_size=1,
+                                       temperature=0.0, without_timestamps=True)
+        for _ in warmup:
+            pass
+        return whisper
 
     @cached_property
     def translator(self):
@@ -108,9 +168,19 @@ class Models:
     def warm_translation(self):
         with self._translation_lock:
             try:
-                _ = self.translator
+                self._load_translation()
             except Exception as exc:
                 self.translation_error = exc
+
+    def _load_translation(self):
+        if self.int8 is not None:
+            try:
+                self.int8.load()
+                return
+            except Exception as exc:
+                print(f"CTranslate2 unavailable, using PyTorch: {exc}", file=sys.stderr)
+                self.int8 = None
+        _ = self.translator
 
     def reset_context(self):
         self.last_language = None
@@ -119,20 +189,26 @@ class Models:
     def translate(self, text, source, target):
         if source == target or source not in LANGUAGES:
             return text
-        import torch
-
-        # The tokenizer's source language and lazy model loading are shared by both workers.
         with self._translation_lock:
             if self.translation_error is not None:
                 raise RuntimeError(str(self.translation_error))
-            tokenizer, model = self.translator
-            tokenizer.src_lang = LANGUAGES[source]
-            inputs = tokenizer(text, return_tensors="pt")
-            token = tokenizer.convert_tokens_to_ids(LANGUAGES[target])
-            with torch.inference_mode():
-                limit = min(192, max(32, 4 * inputs.input_ids.shape[-1]))
-                output = model.generate(**inputs, forced_bos_token_id=token, max_new_tokens=limit)
-            text_translated = tokenizer.decode(output[0], skip_special_tokens=True)
+            self._load_translation()
+            int8 = self.int8
+            if int8 is None:
+                return self._translate_pytorch(text, source, target)
+        return int8.translate(text, source, target)
+
+    def _translate_pytorch(self, text, source, target):
+        import torch
+
+        tokenizer, model = self.translator
+        tokenizer.src_lang = LANGUAGES[source]
+        inputs = tokenizer(text, return_tensors="pt")
+        token = tokenizer.convert_tokens_to_ids(LANGUAGES[target])
+        with torch.inference_mode():
+            limit = min(192, max(32, 4 * inputs.input_ids.shape[-1]))
+            output = model.generate(**inputs, forced_bos_token_id=token, max_new_tokens=limit)
+        text_translated = tokenizer.decode(output[0], skip_special_tokens=True)
         return self.profile.apply_translation_terms(text_translated, text, source, target)
 
     def recognize(self, audio, offset, source, target, report):
@@ -148,10 +224,13 @@ class Models:
             term.get("names", {}).get(detected, "") for term in self.profile.terms
         ).strip(", ")
         prompt = " ".join([self.profile.topic[:200], *self.context])[-600:].strip()
+        live_options = {}
+        if self.realtime:
+            live_options = {"temperature": 0.0, "without_timestamps": self.speech_model == "base"}
         segments, _ = self.whisper.transcribe(
             audio, language=detected, task="transcribe", beam_size=3,
             initial_prompt=prompt or None, hotwords=terms[:300] or None,
-            condition_on_previous_text=False,
+            condition_on_previous_text=False, **live_options,
         )
         for segment in segments:
             raw = segment.text.strip()
@@ -176,11 +255,12 @@ class Models:
 
 
 class PhraseDetector:
-    def __init__(self):
+    def __init__(self, *, realtime=False):
         from silero_vad import VADIterator, load_silero_vad
 
         self.vad = VADIterator(load_silero_vad(onnx=True), sampling_rate=RATE,
-                               min_silence_duration_ms=500, speech_pad_ms=150)
+                               min_silence_duration_ms=160 if realtime else 500, speech_pad_ms=150)
+        self.max_samples = (6 if realtime else 7) * RATE
         self.reset()
 
     def reset(self):
@@ -189,6 +269,7 @@ class PhraseDetector:
         self.preroll = deque(maxlen=7)
         self.blocks = []
         self.start = 0
+        self.speech_end = 0
 
     def feed(self, audio, offset):
         offset -= len(self.tail)
@@ -204,10 +285,15 @@ class PhraseDetector:
             elif "start" in event:
                 self.blocks = list(self.preroll)
                 self.start = offset + index - (len(self.blocks) - 1) * FRAME
-            if self.blocks and ("end" in event or len(self.blocks) * FRAME >= 7 * RATE):
+            if self.blocks and ("end" in event or len(self.blocks) * FRAME >= self.max_samples):
                 capped = "end" not in event
                 data = np.concatenate(self.blocks)
                 start = self.start
+                block_end = offset + index + FRAME
+                self.speech_end = block_end
+                if not capped:
+                    trailing = self.vad.current_sample - event["end"] + self.vad.speech_pad_samples
+                    self.speech_end = max(start, block_end - round(trailing))
                 self.blocks = []
                 self.preroll.clear()
                 if capped:
@@ -266,6 +352,8 @@ class LiveSubtitles:
         self.latest = None
         self.cutoff = 0.0
         self.latencies = deque(maxlen=1000)
+        self.ready_for_slides = threading.Event()
+        self.ready_for_slides.set()
         self._events = queue.Queue(maxsize=1)
         self._stop = threading.Event()
         self._worker = None
@@ -320,10 +408,14 @@ class LiveSubtitles:
     def _run(self):
         inbox = None
         try:
-            models = self.models if self.models is not None else Models(Profile(self.options.subtitle_profile))
-            detector = PhraseDetector()
+            models = self.models if self.models is not None else Models(
+                Profile(self.options.subtitle_profile), realtime=True,
+                speech_model=getattr(self.options, "subtitle_model", None),
+            )
+            detector = PhraseDetector(realtime=True)
             _ = models.whisper
-            models.warm_translation()
+            if self.settings[0] != self.settings[1]:
+                models.warm_translation()
             archive = None
             if self.options.subtitle_export:
                 archive = Archive(self.options.subtitle_export, self.options.subtitle_original)
@@ -337,7 +429,7 @@ class LiveSubtitles:
                     self._stop.wait(0.1)
                     continue
                 if inbox is None:
-                    inbox = self.microphone.subscribe(24)
+                    inbox = self.microphone.subscribe(75)
                 if generation != self.generation:
                     generation = self.generation
                     detector.reset()
@@ -363,17 +455,23 @@ class LiveSubtitles:
                     if self._stop.is_set() or generation != self.generation:
                         break
                     messages = []
+                    self.ready_for_slides.clear()
                     try:
                         for cue in models.recognize(phrase, offset, None if source == "auto" else source,
                                                     target, messages.append):
                             if self._stop.is_set() or generation != self.generation:
                                 break
-                            ended = captured - ((expected - origin) / RATE - cue.end_ms / 1000)
+                            ended = captured - (expected - origin - detector.speech_end) / RATE
                             self._publish((generation, cue, messages[-1], ended))
                             if archive is not None:
+                                if models.speech_model == "base":
+                                    end_ms = round(1000 * detector.speech_end / RATE)
+                                    cue = replace(cue, end_ms=max(cue.start_ms, end_ms))
                                 archive.write(cue)
                     except Exception as exc:
                         self.status = f"Ошибка субтитров: {exc}"
+                    finally:
+                        self.ready_for_slides.set()
         except ImportError as exc:
             self.status = f"Установите зависимости через AIR MOUSE X Subtitles.bat: {exc}"
         except Exception as exc:
@@ -386,6 +484,8 @@ class LiveSubtitles:
 def add_options(parser):
     parser.add_argument("--subtitle-source", choices=("auto", *LANGUAGES), default="auto")
     parser.add_argument("--subtitle-target", choices=LANGUAGES, default="en")
+    parser.add_argument("--subtitle-model", choices=("base", "small"),
+                        help="Whisper model (live default: base; WAV default: small)")
     parser.add_argument("--subtitle-profile", type=Path)
     parser.add_argument("--subtitle-original", action="store_true")
     parser.add_argument("--subtitle-export", type=Path)
@@ -403,7 +503,7 @@ def main():
     from faster_whisper.audio import decode_audio
 
     started = time.perf_counter()
-    models = Models(Profile(args.subtitle_profile))
+    models = Models(Profile(args.subtitle_profile), speech_model=args.subtitle_model)
     detector = PhraseDetector()
     _ = models.whisper
     if args.subtitle_source != args.subtitle_target:
